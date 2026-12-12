@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+{% include '_head.html' %}
+<title>LIGI · Ligi Kuu in 3D</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body class="promo">
+<div id="stage"></div>
+<div class="brand-box mi promo-brand"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>League operations in 3D space</small></div></div>
+
+<main class="chapters" aria-live="polite">
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">Ligi Kuu · Tanzania</div><h1>The whole league, as one place you can walk into.</h1><p>Every stadium, club headquarters and the TFF offices sit at their real GPS positions. Scroll to take the tour.</p><span class="scroll-hint">The tour plays by itself. Scroll or swipe to move faster.</span></div></section>
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">1 · The stadium</div><h2>Each stadium is a working building.</h2><p>The pitch shows player activity, the board carries live announcements, and the rooms underneath open the tools behind them: dressing rooms for the squad, the medical room for clearance, the server room for every record.</p><p class="small">Who gets in depends on who you are, just like at the real ground.</p></div></section>
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">2 · The player</div><h2>A player's year, in one view.</h2><p>Every match, training session, medical and national team camp sits on one 3D timeline. Taller pegs were better games. Pick any match to put the player back on the pitch and replay where they went.</p></div></section>
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">3 · Zoom into time</div><h2>From the whole year to a single day.</h2><p>Management sees the full season at once. Zoom into a month and every day becomes a block; open a match day for the stats, the clips and the staff discussion.</p></div></section>
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">4 · Contributors</div><h2>Fans don't just watch. They make the call.</h2><p>During the match, contributors tap a player to give the card they think was deserved, note what they saw at each minute, and cut short clips that play right inside the stadium. When the referee agrees, the crowd's record counts.</p></div></section>
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">5 · Rising players</div><h2>From school pitches to the league.</h2><p>Players from local schools and upcoming clubs get a profile too, so scouts and fans can follow them before their first professional game.</p></div></section>
+  <section class="chapter"><div class="ch-card mi"><div class="eyebrow">Join</div><h2>Follow as a fan, or join as a contributor.</h2><p>Fans follow every match and stadium. Contributors make calls during games. Admins and stadium staff are added by League HQ.</p></div></section>
+</main>
+<nav class="dots" aria-label="Chapters">{% for i in range(7) %}<i></i>{% endfor %}</nav>
+
+<aside class="auth mi" id="auth">
+  <div class="chips auth-tabs"><button class="chip on" data-auth="login">Sign in</button><button class="chip" data-auth="register">Create account</button></div>
+  {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="form-error">{{ m }}</div>{% endfor %}{% endwith %}
+  <form id="f-login" method="post" action="{{ url_for('auth.login') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="l-email">Email</label><input id="l-email" name="email" type="email" autocomplete="email" required>
+    <label for="l-pw">Password</label><input id="l-pw" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary wide" style="margin-top:14px">Sign in</button>
+  </form>
+  <form id="f-register" class="hidden" method="post" action="{{ url_for('auth.register') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label for="r-name">Full name</label><input id="r-name" name="name" autocomplete="name" required>
+    <label for="r-email">Email</label><input id="r-email" name="email" type="email" autocomplete="email" required>
+    <label for="r-phone">Phone (for live shows and prizes)</label><input id="r-phone" name="phone" type="tel" autocomplete="tel" placeholder="+255…">
+    <label for="r-pw">Password (8+ characters)</label><input id="r-pw" name="password" type="password" minlength="8" autocomplete="new-password" required>
+    <label>Join as</label><div class="role-pick"><label><input type="radio" name="role" value="fan" checked><span><b>Fan</b><small>Follow matches and stadiums</small></span></label><label><input type="radio" name="role" value="contributor"><span><b>Contributor</b><small>Make calls during matches</small></span></label></div>
+    <button class="btn primary wide" style="margin-top:14px">Create my account</button>
+  </form>
+</aside>
+<div class="promo-credit">Sample data for testing: players and results are fictional, venue positions approximate.</div>
+<script type="application/json" id="cfg">{{ {"prospects": prospects, "error": (get_flashed_messages()|length > 0)} | tojson }}</script>
+<script type="module" src="{{ url_for('static', filename='js/promo.js') }}"></script>
+</body>
+</html>

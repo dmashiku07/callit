@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+{% include '_head.html' %}
+<title>LIGI · League operations</title>
+<link href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body data-z="far">
+{% include '_icons.html' %}
+<div id="map"></div>
+
+<a class="brand-box mi" href="{{ url_for('views.app_home') }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>League operations in 3D space</small></div></a>
+<div class="top-right">
+  <span class="who-pill mi" id="who"></span>
+  <button class="locate-btn mi" id="home-btn" data-tip="Back to all of Tanzania"><svg class="ic"><use href="#i-locate"/></svg></button>
+  <div class="clock-pill mi"><span class="live-dot"></span><span id="clock"></span></div>
+</div>
+
+<div class="left-stack">
+<nav class="sidebar mi" id="sidebar" aria-label="League menu">
+  <button class="sb" data-tab="live" data-tip="Matchday live: matches being played now"><svg class="ic"><use href="#i-live"/></svg></button>
+  <button class="sb" data-tab="hq" data-tip="League HQ: TFF headquarters operations"><svg class="ic"><use href="#i-hq"/></svg></button>
+  <button class="sb" data-tab="stadiums" data-tip="Stadiums: managers, fixtures, data vaults"><svg class="ic"><use href="#i-stadium"/></svg></button>
+  <button class="sb" data-tab="clubs" data-tip="Club headquarters: squads and players"><svg class="ic"><use href="#i-shield"/></svg></button>
+  <button class="sb" data-tab="bookings" data-tip="Bookings: stadium and pitch requests"><svg class="ic"><use href="#i-cal"/></svg><span class="sb-badge hidden" id="sb-badge">0</span></button>
+  <span class="sb-sep"></span>
+  <button class="sb" data-panel="players" data-tip="Player registry: search any player"><svg class="ic"><use href="#i-player"/></svg></button>
+  <button class="sb" data-panel="timeline" data-tip="League timeline: the season in 3D"><svg class="ic"><use href="#i-clock"/></svg></button>
+  <button class="sb" id="sb-add" data-tip="Register a player"><svg class="ic"><use href="#i-plus"/></svg></button>
+  <span class="sb-sep"></span>
+  <button class="sb" data-panel="basemap" data-tip="Basemap and places"><svg class="ic"><use href="#i-globe"/></svg></button>
+  <button class="sb" data-panel="layers" data-tip="Layers"><svg class="ic"><use href="#i-layers"/></svg></button>
+  <button class="sb" id="sb-orbit" data-tip="Orbit: slowly rotate the map"><svg class="ic"><use href="#i-orbit"/></svg></button>
+  <button class="sb" id="sb-controls" data-tip="Show or hide map controls"><svg class="ic"><use href="#i-dpad"/></svg></button>
+  <span class="sb-sep"></span>
+  {% if me.role == 'admin' %}<a class="sb" href="{{ url_for('views.admin') }}" data-tip="Admin: moderation, match control, users"><svg class="ic"><use href="#i-admin"/></svg></a>{% endif %}
+  <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="sb" data-tip="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button></form>
+</nav>
+<div class="mapctl mi" id="mapctl">
+  <button class="mc z" data-act="zin" aria-label="Zoom in">+</button>
+  <button class="mc z" data-act="zout" aria-label="Zoom out">&minus;</button>
+  <span class="mc-sep"></span>
+  <div class="mc-pad">
+    <button class="mc u" data-act="p+" aria-label="Tilt up">&#9650;</button>
+    <button class="mc l" data-act="y-" aria-label="Rotate left">&#9664;</button>
+    <button class="mc rst" data-act="rst" aria-label="Reset">&#9679;</button>
+    <button class="mc r" data-act="y+" aria-label="Rotate right">&#9654;</button>
+    <button class="mc d" data-act="p-" aria-label="Tilt down">&#9660;</button>
+  </div>
+</div>
+<div class="mapctl-read mi" id="mapread"></div>
+</div>
+
+<section class="inspector-pop mi hidden" id="insp"></section>
+
+<aside class="side-drawer mi hidden" id="drawer">
+  <div class="sd-head"><div><div class="eyebrow" id="d-kick"></div><h2 id="d-title"></h2></div><button class="sd-close" id="d-close" aria-label="Close">✕</button></div>
+  <div class="sd-body" id="d-body"></div>
+</aside>
+
+<section class="tl mi hidden" id="tl">
+  <div class="tl-head">
+    <div class="tl-who" id="tl-who"></div>
+    <div class="crumbs" id="tl-crumbs"></div>
+    <div class="legend" id="tl-legend"></div>
+    <div class="tl-tools">
+      <button class="zb" id="tl-out" title="Zoom out of time">&minus;</button>
+      <button class="zb" id="tl-in" title="Zoom into time">+</button>
+      <button class="zb" id="tl-min" title="Minimise">▁</button>
+      <button class="zb" id="tl-close" title="Close">✕</button>
+    </div>
+  </div>
+  <div class="tl-body"><div class="tl-scene" id="tl-scene"></div><div class="tl-side" id="tl-side"></div></div>
+</section>
+
+<div class="modal-backdrop hidden" id="modal"><div class="modal mi" id="modal-in"></div></div>
+<div class="credits">Map © OpenFreeMap · © OpenStreetMap contributors · Sample data: venue positions approximate, players and results fictional</div>
+<div class="toast mi hidden" id="toast"></div>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

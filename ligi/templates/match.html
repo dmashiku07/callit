@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+{% include '_head.html' %}
+<title>Match centre · LIGI</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body class="match-page">
+{% include '_icons.html' %}
+<div id="view"></div>
+<a class="brand-box mi mc-brand" href="{{ url_for('views.app_home') }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>Back to the map</small></div></a>
+
+<header class="scorebar mi">
+  <span class="sc-team" id="sc-home"></span>
+  <div class="sc-mid"><b id="sc-score">–</b><span class="pill live" id="sc-min"></span></div>
+  <span class="sc-team" id="sc-away"></span>
+  <div class="sc-venue" id="sc-venue"></div>
+</header>
+
+<aside class="panel left mi mc-left">
+  <div class="ph"><div class="eyebrow">Camera</div></div>
+  <div class="pb">
+    <div class="chips" id="cams"><button class="chip" data-cam="tv">TV angle</button><button class="chip" data-cam="high">Tactical (high)</button><button class="chip" data-cam="goal">Behind the goal</button><button class="chip" data-cam="corner">Corner</button></div>
+    <p class="sub">Drag to look around. Tap a player to make a call.</p>
+    <p class="sub" id="count"></p>
+    <div class="card hidden" id="admin"></div>
+  </div>
+</aside>
+
+<aside class="panel right mi mc-right">
+  <div class="ph"><div class="chips tabs4"><button class="chip on" data-tab="call">Call it</button><button class="chip" data-tab="ref">Referee calls</button><button class="chip" data-tab="clips">Clips</button><button class="chip" data-tab="feed">Feed</button></div></div>
+  <div class="pb" id="p-body"></div>
+</aside>
+
+<section class="clock mi">
+  <div class="hg" id="hg">
+    <svg viewBox="0 0 60 100" aria-hidden="true">
+      <defs><clipPath id="bulb-top"><path d="M10 8h40c0 18-12 28-18 40h-4C22 36 10 26 10 8z"/></clipPath><clipPath id="bulb-bot"><path d="M28 52h4c6 12 18 22 18 40H10c0-18 12-28 18-40z"/></clipPath></defs>
+      <rect x="6" y="3" width="48" height="5" rx="2" fill="#13233a"/><rect x="6" y="92" width="48" height="5" rx="2" fill="#13233a"/>
+      <rect id="sand-top" x="0" y="8" width="60" height="40" fill="#f2711c" clip-path="url(#bulb-top)"/>
+      <rect id="sand-bot" x="0" y="52" width="60" height="40" fill="#f2711c" clip-path="url(#bulb-bot)"/>
+      <line class="stream" x1="30" y1="48" x2="30" y2="90" stroke="#f2711c" stroke-width="1.6" stroke-dasharray="2 3"/>
+      <path d="M10 8h40c0 18-12 28-18 42 6 14 18 24 18 42H10c0-18 12-28 18-42C22 36 10 26 10 8z" fill="rgba(255,255,255,.25)" stroke="#13233a" stroke-width="2"/>
+    </svg>
+    <div><b id="hg-left">--:--</b><small>left on the clock</small><em id="hg-played"></em></div>
+  </div>
+  <div class="clockbar" id="clockbar"></div>
+  <div class="clock-legend"><span><i style="background:#f2711c"></i>Goal</span><span><i style="background:#facc15"></i>Yellow</span><span><i style="background:#e11d48"></i>Red</span><span><i style="background:#13233a"></i>Referee call</span><span><i style="background:#7c3aed"></i>Crowd note</span></div>
+</section>
+<div class="toast mi hidden" id="toast"></div>
+<script type="application/json" id="cfg">{{ {"fid": fid} | tojson }}</script>
+<script type="module" src="{{ url_for('static', filename='js/match.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="csrf" content="{{ csrf_token() }}">
+<title>Matches · LIGI</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/remote.css') }}">
+</head>
+<body class="matches">
+{% macro card(f, state) %}
+<a class="mcard mi" href="{{ url_for('views.match', fid=f.id) }}">
+  <div class="mt-team"><span class="crest" style="background:{{ f.hcolor }}">{{ f.hshort }}</span><b>{{ f.hname }}</b></div>
+  <div class="mt-mid">{% if f.status != 'scheduled' %}<b>{{ f.home_score }}–{{ f.away_score }}</b>{% else %}<b>vs</b>{% endif %}
+    {% if f.status == 'live' %}<span class="live">LIVE</span>{% else %}<small>{{ f.day }}</small>{% endif %}</div>
+  <div class="mt-team r"><b>{{ f.aname }}</b><span class="crest" style="background:{{ f.acolor }}">{{ f.ashort }}</span></div>
+  <div class="mt-tags">{% if f.videos %}<span class="tag yt">▶ Video</span>{% endif %}{% if f.ncalls %}<span class="tag">{{ f.ncalls }} calls</span>{% endif %}
+    {% if f.status == 'live' %}<span class="tag on">Calls open</span>{% elif f.status == 'finished' %}<span class="tag {{ 'on' if f.open else '' }}">{{ 'Calls open' if f.open else 'Read-only' }}</span>{% endif %}</div>
+</a>
+{% endmacro %}
+<div class="mpage">
+  <header class="mtop">
+    <div class="brand"><span class="logo">L<i></i></span><div><b>LIGI</b><small>Make the call</small></div></div>
+    <nav>
+      <a class="chip" href="{{ url_for('views.map_home') }}">League map</a>
+      {% if me.role == 'admin' %}<a class="chip" href="{{ url_for('views.admin') }}">Admin</a>{% endif %}
+      <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="chip">Sign out</button></form>
+    </nav>
+  </header>
+  {% if live %}<div class="eyebrow">Live now</div>{% for f in live %}{{ card(f, 'live') }}{% endfor %}{% endif %}
+  {% if recent %}<div class="eyebrow">Recent matches</div>{% for f in recent %}{{ card(f, 'ft') }}{% endfor %}{% endif %}
+  {% if soon %}<div class="eyebrow">Coming up</div>{% for f in soon %}{{ card(f, 'ns') }}{% endfor %}{% endif %}
+  {% if not (live or recent or soon) %}<p class="sub">No matches yet.</p>{% endif %}
+</div>
+</body>
+</html>

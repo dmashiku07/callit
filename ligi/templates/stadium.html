@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+{% include '_head.html' %}
+<title>{{ site.name }} · LIGI</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}</script>
+</head>
+<body class="stadium-page">
+{% include '_icons.html' %}
+<div id="view"></div>
+<a class="brand-box mi" href="{{ url_for('views.map_home') }}#{{ site.id }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>Back to the map</small></div></a>
+
+<aside class="panel left mi">
+  <div class="ph"><div class="eyebrow" id="m-src">Built-in model</div><h2>{{ site.name }}</h2><p class="sub">{{ site.city }}{% if site.manager %} · Manager {{ site.manager }}{% endif %}</p></div>
+  <div class="pb">
+    <div class="card"><div class="eyebrow">Navigate</div><div class="chips"><button class="chip on" data-nav="orbit">Map style (orbit)</button><button class="chip" data-nav="walk">Walk inside (game style)</button></div>
+      <p class="sub" style="margin-top:6px" id="nav-help">Drag to rotate · right-drag to pan · scroll to zoom · click a part to open it.</p></div>
+    <div class="card" id="model-card"><div class="eyebrow">Venue model · admin</div><div id="mc-body"></div>
+      <input type="file" id="up-folder" webkitdirectory directory multiple class="hidden">
+      <input type="file" id="up-files" multiple accept=".glb,.gltf,.bin,.png,.jpg,.jpeg,.webp,.ktx2" class="hidden"></div>
+    <div class="card"><div class="eyebrow">Signed in as</div><p style="font-weight:800;color:var(--ink)">{{ me.name }} · {{ ROLE_NAMES[me.role] }}</p></div>
+    <div class="card" id="roles-card"><div class="eyebrow">Preview the venue as</div><div class="chips" id="roles"></div><p class="sub" style="margin-top:6px">See what each role can open. Locked rooms turn dark.</p></div>
+    <div class="card"><div class="eyebrow">Camera points (paid subscribers)</div><div class="chips" id="cams"></div></div>
+  </div>
+</aside>
+<aside class="panel right mi">
+  <div class="ph"><div class="eyebrow" id="r-kick"></div><h2 id="r-title"></h2></div>
+  <div class="pb" id="r-body"></div>
+</aside>
+<div class="hud mi" id="hud"></div>
+<div class="model-credit" id="credit"></div>
+<div class="cross hidden" id="cross"></div>
+<div class="prompt mi hidden" id="prompt"></div>
+<div class="lockmsg hidden" id="lockmsg"><div class="mi"><h3>Walk inside</h3><p class="sub">Click to look around with the mouse. <b>W A S D</b> to move, <b>Shift</b> to run, <b>E</b> to use what you're looking at, <b>Esc</b> to stop.<br>On a touch screen: double-tap the floor to walk there.</p><button class="btn primary" style="margin-top:12px" id="golock">Start walking</button></div></div>
+<div id="tags"></div>
+<div class="toast mi hidden" id="toast"></div>
+<script type="application/json" id="cfg">{{ {"site": {"id": site.id, "type": site.type, "track": site.track}, "role": me.role, "real_role": me.role, "rooms": rooms, "model": model, "persistent": persistent, "default_size": default_size, "club_color": club.color if club else None, "board": [("TFF HQ" if site.type == "hq" else "LIGI"), site.name[:22], "Matchday information"]} | tojson }}</script>
+<script type="module" src="{{ url_for('static', filename='js/stadium.js') }}"></script>
+</body>
+</html>
