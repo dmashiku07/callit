@@ -322,7 +322,7 @@ function makeApp(root, init, desk = false) {
 
 
 /* ---------- boot: load the match, mount the phone or desktop layout, keep the clock and calls fresh ---------- */
-const WIDE = matchMedia('(min-width: 1100px) and (min-height: 640px)');
+const WIDE = matchMedia('(min-width: 900px) and (min-aspect-ratio: 5/4)');   // desktop layout on any landscape window; it scales to fit
 let app = null, DESK = false;
 function fit() { if (DESK) $('#app').style.setProperty('--k', Math.min(innerWidth / 1344, innerHeight / 784, 1.6)); }
 function mount() {
