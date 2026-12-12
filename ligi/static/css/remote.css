@@ -3,7 +3,7 @@
 html,body{height:100%;margin:0;background:#dfe3e8;font:13px var(--font);color:#1d2939}
 body.remote{overflow:hidden}
 .app{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 70% at 50% 35%,#f4f5f1 0%,#e7eae4 60%,#dfe3dc 100%)}
-.app.desk{--rw:clamp(384px,26vw,520px)}   /* desktop fills the window like any page; --rw is the right panel width */
+.app.desk{--rw:384px;inset:auto;left:0;top:0;zoom:var(--z,1)}   /* desktop: the preview's exact proportions, scaled to the window and filling it edge to edge (JS sets --z and the size) */
 button{font:inherit;cursor:pointer}
 .eyebrow{font-size:10px;letter-spacing:1.8px;font-weight:800;color:var(--mut);text-transform:uppercase}
 .mi{background:linear-gradient(155deg,rgba(255,255,255,.93),rgba(250,251,253,.8) 40%,rgba(242,245,249,.76) 64%,rgba(255,255,255,.88));backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1.5px solid rgba(255,255,255,.95);box-shadow:0 14px 34px rgba(6,32,68,.16),inset 0 1px 0 #fff}
@@ -197,7 +197,7 @@ button{font:inherit;cursor:pointer}
 .d-remote.on{transform:none;opacity:1}
 .d-cams{position:absolute;z-index:20;right:calc(var(--rw) + 44px);top:92px;display:flex;flex-direction:column;gap:6px;border-radius:18px;padding:6px}
 .d-review{left:92px;top:92px}
-.d-hint{bottom:270px;left:calc(50% + (58px - var(--rw)) / 2 - 175px)}
+.d-hint{bottom:270px;left:calc(50% + (58px - var(--rw)) / 2);transform:translateX(-50%)}   /* centred under the pitch */
 .d-tl .lane,.d-tl .lane-l{height:27px}.d-tl .scrub{margin-top:4px}
 /* watch-the-play (YouTube timestamp) */
 .watch{margin-left:auto;border:0;border-radius:10px;padding:5px 9px;background:var(--ink);color:#fff;font:800 11px var(--font);display:inline-flex;align-items:center;gap:5px}

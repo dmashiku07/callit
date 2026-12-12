@@ -110,10 +110,8 @@ function pitchHTML() {
 }
 function setCam(root, cam) {
   const t = CAMT[cam], plane = $('.plane', root); if (!plane) return;
-  const st = $('.d-stage', root), k = st ? Math.max(.6, Math.min(st.clientWidth / 850, st.clientHeight / 442, 2.2)) : 1;   // desktop: the pitch grows with its space
-  if (st) st.style.perspective = 900 * k + 'px';   // keep the same camera geometry at any size
-  plane.style.transform = `translateY(${t.ty * k}px) rotateX(${t.rx}deg) rotateZ(${t.rz}deg) scale(${t.s * k})`;
-  const back = `rotateZ(${-t.rz}deg) rotateX(${-t.rx}deg) scale(${1 / Math.sqrt(t.s * k)})`;
+  plane.style.transform = `translateY(${t.ty}px) rotateX(${t.rx}deg) rotateZ(${t.rz}deg) scale(${t.s})`;
+  const back = `rotateZ(${-t.rz}deg) rotateX(${-t.rx}deg) scale(${1 / Math.sqrt(t.s)})`;
   $$('.tok,.ball', plane).forEach(el => el.style.transform = back);
   $$('.cam', root).forEach(b => b.classList.toggle('on', b.dataset.cam === cam));
 }
@@ -328,12 +326,16 @@ const WIDE = matchMedia('(min-width: 900px) and (min-aspect-ratio: 5/4)');   // 
 let app = null, DESK = false;
 function mount() {
   const prev = app && app.S, fresh = $('#app').cloneNode(false); $('#app').replaceWith(fresh);   // a fresh element drops the old listeners
-  DESK = WIDE.matches; fresh.classList.toggle('desk', DESK);
+  DESK = WIDE.matches; fresh.classList.toggle('desk', DESK); fit();
   const first = OFFICIAL[0] ? OFFICIAL[0].m * 60 + OFFICIAL[0].s : 0, t = FX.st === 'live' ? NOW : first;
   app = makeApp(fresh, Object.assign({tab: FX.st === 'live' ? 'live' : 'feed', tlT: t, feedT: t, pclub: FX.home, player: PL[0] ? PL[0].id : ''}, prev || {}), DESK);
 }
+function fit() {   // desktop = the preview's 1344x784 design, scaled to the window and stretched to fill it
+  if (!DESK) return; const a = $('#app'), z = Math.max(.6, Math.min(innerWidth / 1344, innerHeight / 784, 2));
+  a.style.setProperty('--z', z); a.style.width = innerWidth / z + 'px'; a.style.height = innerHeight / z + 'px';
+}
 function rerender() { const sc = $('[data-scr]'); app.S._y = sc ? sc.scrollTop : null; app.render(); }
-let rz = 0; addEventListener('resize', () => { if (!app) return; clearTimeout(rz); rz = setTimeout(() => { if (WIDE.matches !== DESK) mount(); else if (DESK) rerender(); }, 120); });
+addEventListener('resize', () => { if (!app) return; if (WIDE.matches !== DESK) mount(); else fit(); });
 setInterval(() => { if (FX.st !== 'live') return; NOW = Math.min(5400, NOW + 1);
   $$('[data-clock]').forEach(el => el.textContent = fmt(NOW)); $$('[data-post]').forEach(b => b.textContent = 'Post at ' + fmt(NOW)); }, 1000);
 setInterval(async () => { if (!app || document.hidden || document.activeElement?.matches?.('input')) return; try { await refresh(); rerender(); } catch (e) { /* keep the last view */ } }, 8000);
