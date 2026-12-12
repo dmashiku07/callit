@@ -110,8 +110,10 @@ function pitchHTML() {
 }
 function setCam(root, cam) {
   const t = CAMT[cam], plane = $('.plane', root); if (!plane) return;
-  plane.style.transform = `translateY(${t.ty}px) rotateX(${t.rx}deg) rotateZ(${t.rz}deg) scale(${t.s})`;
-  const back = `rotateZ(${-t.rz}deg) rotateX(${-t.rx}deg) scale(${1 / Math.sqrt(t.s)})`;
+  const st = $('.d-stage', root), k = st ? Math.max(.6, Math.min(st.clientWidth / 850, st.clientHeight / 442, 2.2)) : 1;   // desktop: the pitch grows with its space
+  if (st) st.style.perspective = 900 * k + 'px';   // keep the same camera geometry at any size
+  plane.style.transform = `translateY(${t.ty * k}px) rotateX(${t.rx}deg) rotateZ(${t.rz}deg) scale(${t.s * k})`;
+  const back = `rotateZ(${-t.rz}deg) rotateX(${-t.rx}deg) scale(${1 / Math.sqrt(t.s * k)})`;
   $$('.tok,.ball', plane).forEach(el => el.style.transform = back);
   $$('.cam', root).forEach(b => b.classList.toggle('on', b.dataset.cam === cam));
 }
@@ -245,7 +247,7 @@ function makeApp(root, init, desk = false) {
         ${[['feed', ICON.feed], ['tl', ICON.tl], ['players', ICON.ppl], 0, ['/map', ICON.map], ['/app', ICON.cal]].map(i => !i ? '<span class="sb-sep"></span>' : i[0][0] === '/' ? `<a class="sb" href="${i[0]}">${i[1]}</a>` : `<button class="sb ${S.dtab === i[0] ? 'on' : ''}" data-dtab="${i[0]}">${i[1]}</button>`).join('')}</nav>
       <div class="d-top">${mbar(false)}</div>
       <div class="d-stage">${pitchHTML()}</div>${camsHTML('d-cams')}
-      ${S.sel ? '' : reviewHTML('d-review') + `<div class="hint mi d-hint" style="left:calc(50% - 175px)"><span class="dot"></span>${FX.open ? 'Click a player to make a call' : callsNote()}</div>`}
+      ${S.sel ? '' : reviewHTML('d-review') + `<div class="hint mi d-hint"><span class="dot"></span>${FX.open ? 'Click a player to make a call' : callsNote()}</div>`}
       <div class="d-remote mi ${S.sel ? 'on' : ''}">${remoteHTML(S)}</div>
       <div class="d-remote mi ${S.play ? 'on' : ''}">${playHTML(S)}</div>
       <div class="d-tl" data-dtl>${dtlHTML()}</div>
@@ -324,16 +326,14 @@ function makeApp(root, init, desk = false) {
 /* ---------- boot: load the match, mount the phone or desktop layout, keep the clock and calls fresh ---------- */
 const WIDE = matchMedia('(min-width: 900px) and (min-aspect-ratio: 5/4)');   // desktop layout on any landscape window; it scales to fit
 let app = null, DESK = false;
-function fit() { if (DESK) $('#app').style.setProperty('--k', Math.min(innerWidth / 1344, innerHeight / 784, 1.6)); }
 function mount() {
   const prev = app && app.S, fresh = $('#app').cloneNode(false); $('#app').replaceWith(fresh);   // a fresh element drops the old listeners
   DESK = WIDE.matches; fresh.classList.toggle('desk', DESK);
   const first = OFFICIAL[0] ? OFFICIAL[0].m * 60 + OFFICIAL[0].s : 0, t = FX.st === 'live' ? NOW : first;
   app = makeApp(fresh, Object.assign({tab: FX.st === 'live' ? 'live' : 'feed', tlT: t, feedT: t, pclub: FX.home, player: PL[0] ? PL[0].id : ''}, prev || {}), DESK);
-  fit();
 }
 function rerender() { const sc = $('[data-scr]'); app.S._y = sc ? sc.scrollTop : null; app.render(); }
-addEventListener('resize', () => { if (!app) return; if (WIDE.matches !== DESK) mount(); else fit(); });
+let rz = 0; addEventListener('resize', () => { if (!app) return; clearTimeout(rz); rz = setTimeout(() => { if (WIDE.matches !== DESK) mount(); else if (DESK) rerender(); }, 120); });
 setInterval(() => { if (FX.st !== 'live') return; NOW = Math.min(5400, NOW + 1);
   $$('[data-clock]').forEach(el => el.textContent = fmt(NOW)); $$('[data-post]').forEach(b => b.textContent = 'Post at ' + fmt(NOW)); }, 1000);
 setInterval(async () => { if (!app || document.hidden || document.activeElement?.matches?.('input')) return; try { await refresh(); rerender(); } catch (e) { /* keep the last view */ } }, 8000);
