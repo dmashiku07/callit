@@ -235,3 +235,6 @@ body.matches{overflow:auto;background:radial-gradient(120% 70% at 50% 20%,#f4f5f
 .mcard .mt-tags{padding-right:84px;min-height:32px}
 .mtop .chip{min-height:40px;display:inline-flex;align-items:center}
 .status{padding:0 14px}
+
+/* a card the fans have called (not yet official) is outlined, an official one is solid */
+.tok .card.fan{border-style:dashed;box-shadow:0 0 0 2px rgba(255,255,255,.85)}

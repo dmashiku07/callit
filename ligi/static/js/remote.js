@@ -32,7 +32,7 @@ const CALL_ORDER = ['yellow', 'red', 'foul', 'penalty', 'corner', 'offside', 'fr
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const FID = JSON.parse(document.getElementById('cfg').textContent).fid;
 const CSRF = document.querySelector('meta[name=csrf]').content;
-const CLUBS = {}, PL = [], OFFICIAL = [], CARDS = {};
+const CLUBS = {}, PL = [], OFFICIAL = [], CARDS = {}, FANCARD = {};   // CARDS: official cards; FANCARD: cards fans have called
 const FX = {st: 'ns', hs: 0, as: 0, home: '', away: '', open: false, closes: null}, ME = {id: 0, admin: false};
 let NOW = 0, SKEW = 0;   // match clock in seconds, and server time minus this device's time
 const P = id => PL.find(p => p.id === String(id));
@@ -64,6 +64,7 @@ const callLabel = c => G[c][0];
 const nf = n => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(n);
 
 
+const cardBadge = id => { const k = CARDS[id] || FANCARD[id]; return k ? `<i class="card ${CARDS[id] ? '' : 'fan'}" title="${CARDS[id] ? 'Official card' : 'Card called by fans'}" style="background:${k === 'red' ? '#e11d48' : '#facc15'}"></i>` : ''; };
 function place(p, side) {   // starting slot -> percent position on the 2D pitch; the away side plays the other way
   const [fx, z] = FORM[p.slot] || [0, 0]; let x = 50 + z / 68 * 100, y = 50 - fx * .95;
   return side === 'away' ? {x: 100 - x, y: 100 - y} : {x, y};
@@ -81,6 +82,8 @@ function apply(d) {
   POSTS = d.calls.filter(c => P(c.pid)).map(c => { const n = c.agree + c.disagree;
     return {id: c.id, who: esc(c.who), ini: esc(c.who.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()), t: c.t, pid: String(c.pid), call: c.call, text: esc(c.text), live: c.live,
       likes: c.likes, agree: n ? Math.round(c.agree / n * 100) : 50, votes: n, mine: c.mine}; });
+  Object.keys(FANCARD).forEach(k => delete FANCARD[k]);
+  POSTS.forEach(x => { if (x.call === 'red') FANCARD[x.pid] = 'red'; else if (x.call === 'yellow' && !FANCARD[x.pid]) FANCARD[x.pid] = 'yellow'; });
   LIKED.clear(); POSTS.forEach(x => x.mine.includes('like') && LIKED.add(x.id));
   ACT = Array(91).fill(0); POSTS.forEach(x => ACT[Math.min(90, Math.floor(x.t / 60))]++); PEAK = Math.max(3, Math.ceil(Math.max(...ACT) * .7));
   const v = d.video; Object.assign(MATCH, v ? {on: true, yt: v.yt, k1: v.k1, k2: v.k2 ?? v.k1 + 3600, lead: v.lead} : {on: false});
@@ -107,7 +110,7 @@ function pitchHTML() {
   return `<div class="plane">${L('inset:0;border-radius:4px')}${L('left:0;right:0;top:50%;height:0;border-width:2px 0 0')}${L('left:50%;top:50%;width:76px;height:76px;margin:-38px;border-radius:50%')}
     ${L('left:22%;right:22%;top:0;height:16%;border-top:0')}${L('left:36%;right:36%;top:0;height:6%;border-top:0')}${L('left:22%;right:22%;bottom:0;height:16%;border-bottom:0')}${L('left:36%;right:36%;bottom:0;height:6%;border-bottom:0')}
     ${L('left:50%;top:16%;width:40px;height:20px;margin-left:-20px;border-radius:0 0 40px 40px;border-top:0;transform:translateY(-1px)')}${L('left:50%;bottom:16%;width:40px;height:20px;margin-left:-20px;border-radius:40px 40px 0 0;border-bottom:0')}
-    ${PL.filter(p => !p.bench).map(p => `<div class="tok" data-pid="${p.id}" style="left:${p.x}%;top:${p.y}%"><span class="nm">#${p.no} ${p.name}</span><div class="disc" style="background:${CLUBS[p.club].color}">${p.no}${CARDS[p.id] ? `<i class="card" style="background:${CARDS[p.id] === 'red' ? '#e11d48' : '#facc15'}"></i>` : ''}</div><i class="stem"></i></div>`).join('')}
+    ${PL.filter(p => !p.bench).map(p => `<div class="tok" data-pid="${p.id}" style="left:${p.x}%;top:${p.y}%"><span class="nm">#${p.no} ${p.name}</span><div class="disc" style="background:${CLUBS[p.club].color}">${p.no}${cardBadge(p.id)}</div><i class="stem"></i></div>`).join('')}
     <i class="ball" style="left:58%;top:47%"></i></div>`;
 }
 function setCam(root, cam) {

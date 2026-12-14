@@ -43,7 +43,8 @@ function buildTokens() {
     tokenGroup.add(sp); tokens.push({sprite: sp, p});
   }));
 }
-function cardOf(pid) { const e = S.events.filter(e => e.player_id === pid && (e.type === 'yellow' || e.type === 'red')); return e.some(x => x.type === 'red') ? 'red' : e.length ? 'yellow' : null; }
+function cardOf(pid) { const e = S.events.filter(e => e.player_id === pid && (e.type === 'yellow' || e.type === 'red')); if (e.length) return e.some(x => x.type === 'red') ? 'red' : 'yellow';
+  const c = S.crowd[pid]; return c ? (c.red ? 'red' : c.yellow ? 'yellow' : null) : null; }   // official first, then cards contributors have called
 let ph = 0;
 function moveTokens(dt) { const live = S?.fixture.st === 'live'; ph += live ? dt * .35 : 0; const sh = Math.sin(ph) * 12;
   tokens.forEach(({sprite}) => { const [bx, by] = sprite.userData.base; sprite.position.set(bx + (live ? sh : 0), 2.4, by + (live ? Math.sin(ph * 1.3 + by) * 3 : 0)); });
@@ -86,12 +87,12 @@ setInterval(drawClock, 1000);
 /* ---------------- data ---------------- */
 async function load() {
   let j; try { j = await api(`/api/fixtures/${FID}/live`); } catch (e) { toast(e.message); return; }
-  const first = !S; clockOffset = Date.now() / 1000 - j.server_ts; const oldEv = S ? JSON.stringify(S.events) : ''; S = j;
+  const first = !S; clockOffset = Date.now() / 1000 - j.server_ts; const oldEv = S ? JSON.stringify([S.events, S.crowd]) : ''; S = j;
   const f = S.fixture, H = S.clubs[f.home], A = S.clubs[f.away];
   $('#sc-home').innerHTML = `<i style="background:${H.color}"></i>${esc(H.name)}`; $('#sc-away').innerHTML = `${esc(A.name)}<i style="background:${A.color}"></i>`; $('#sc-score').textContent = `${f.hs} – ${f.as}`;
   $('#sc-venue').innerHTML = `<a href="/stadium/${esc(S.venue.id)}">${esc(S.venue.name)}</a> · ${esc(f.day)}${f.cup ? ' · Cup' : ''}`;
   if (screen) { screen.material.map = canvasTex([f.st === 'live' ? `LIVE · ${Math.floor(minuteNow())}'` : f.st === 'ft' ? 'FULL TIME' : 'KICK-OFF SOON', `${H.sh} ${f.hs} – ${f.as} ${A.sh}`, S.venue.name]); screen.material.needsUpdate = true; }
-  if (first || oldEv !== JSON.stringify(S.events)) buildTokens();
+  if (first || oldEv !== JSON.stringify([S.events, S.crowd])) buildTokens();
   $('#count').textContent = `${S.counts.contributors} contributors · ${S.counts.contributions} calls`;
   drawClock(); renderPanel(); if (S.me.is_admin) renderAdmin(); }
 load(); setInterval(load, 5000);
