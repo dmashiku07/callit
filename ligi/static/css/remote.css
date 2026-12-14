@@ -227,3 +227,11 @@ body.matches{overflow:auto;background:radial-gradient(120% 70% at 50% 20%,#f4f5f
 .mt-tags{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
 .tag{font:800 10px var(--font);padding:3px 8px;border-radius:9px;background:#fff;border:1px solid var(--line);color:var(--ink2)}
 .tag.on{background:var(--ink);color:#fff;border-color:var(--ink)}.tag.yt{background:#ff0033;color:#fff;border-color:#ff0033}
+/* nav: match list cards with a 3D link, bigger touch targets */
+.mcard{position:relative}
+.mc-stretch{position:absolute;inset:0;z-index:1;border-radius:20px}
+.mcard>*:not(.mc-stretch){position:relative;z-index:0}
+.mt-3d{position:absolute!important;z-index:2!important;right:12px;bottom:10px;display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:12px;background:#13233a;color:#fff;font:800 11px var(--font);text-decoration:none}
+.mcard .mt-tags{padding-right:84px;min-height:32px}
+.mtop .chip{min-height:40px;display:inline-flex;align-items:center}
+.status{padding:0 14px}

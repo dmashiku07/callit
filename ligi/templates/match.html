@@ -7,8 +7,10 @@
 </head>
 <body class="match-page">
 {% include '_icons.html' %}
+{% include '_nav.html' %}
 <div id="view"></div>
-<a class="brand-box mi mc-brand" href="{{ url_for('views.app_home') }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>Back to the map</small></div></a>
+<a class="brand-box mi mc-brand" href="{{ url_for('views.app_home') }}" title="All matches"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>All matches</small></div></a>
+<div class="mc-tools"><span class="vsw mi" role="group" aria-label="Match view"><a href="{{ url_for('views.match', fid=fid) }}">Remote</a><a class="on" href="{{ url_for('views.match_3d', fid=fid) }}" aria-current="page">3D</a></span><button class="navbtn mi" data-nav-open aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button></div>
 
 <header class="scorebar mi">
   <span class="sc-team" id="sc-home"></span>
@@ -18,6 +20,7 @@
 </header>
 
 <aside class="panel left mi mc-left">
+  <button class="sheet-x" data-sheet-close aria-label="Close">✕</button>
   <div class="ph"><div class="eyebrow">Camera</div></div>
   <div class="pb">
     <div class="chips" id="cams"><button class="chip" data-cam="tv">TV angle</button><button class="chip" data-cam="high">Tactical (high)</button><button class="chip" data-cam="goal">Behind the goal</button><button class="chip" data-cam="corner">Corner</button></div>
@@ -28,6 +31,7 @@
 </aside>
 
 <aside class="panel right mi mc-right">
+  <button class="sheet-x" data-sheet-close aria-label="Close">✕</button>
   <div class="ph"><div class="chips tabs4"><button class="chip on" data-tab="call">Call it</button><button class="chip" data-tab="ref">Referee calls</button><button class="chip" data-tab="clips">Clips</button><button class="chip" data-tab="feed">Feed</button></div></div>
   <div class="pb" id="p-body"></div>
 </aside>
@@ -47,6 +51,13 @@
   <div class="clockbar" id="clockbar"></div>
   <div class="clock-legend"><span><i style="background:#f2711c"></i>Goal</span><span><i style="background:#facc15"></i>Yellow</span><span><i style="background:#e11d48"></i>Red</span><span><i style="background:#13233a"></i>Referee call</span><span><i style="background:#7c3aed"></i>Crowd note</span></div>
 </section>
+<nav class="mc-dock mi" aria-label="Match tools">
+  <button data-dock="cam"><svg class="ic"><use href="#i-cam"/></svg><span>Camera</span></button>
+  <button data-dock="call"><svg class="ic"><use href="#i-whistle"/></svg><span>Call it</span></button>
+  <button data-dock="ref"><svg class="ic"><use href="#i-shield"/></svg><span>Referee</span></button>
+  <button data-dock="clips"><svg class="ic"><use href="#i-clip"/></svg><span>Clips</span></button>
+  <button data-dock="feed"><svg class="ic"><use href="#i-feed"/></svg><span>Feed</span></button>
+</nav>
 <div class="toast mi hidden" id="toast"></div>
 <script type="application/json" id="cfg">{{ {"fid": fid} | tojson }}</script>
 <script type="module" src="{{ url_for('static', filename='js/match.js') }}"></script>

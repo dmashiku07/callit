@@ -91,6 +91,8 @@ async function refresh() { apply(await api(`/api/fixtures/${FID}/remote`)); }
 const fanScore = id => { let g = 0, b = 0; POSTS.filter(x => x.pid === id).forEach(x => { if (GOOD.has(x.call)) g += x.likes + 1; else if (BAD.has(x.call)) b += x.likes + 1; }); return g + b ? (5 + 5 * g / (g + b)).toFixed(1) : '–'; };
 const callsOn = id => POSTS.filter(x => x.pid === id).length;
 const agreePct = id => { const v = POSTS.filter(x => x.pid === id && x.votes); return v.length ? Math.round(v.reduce((a, x) => a + x.agree, 0) / v.length) + '%' : '–'; };
+const vsw = cur => `<span class="vsw mi" role="group" aria-label="Match view"><a class="${cur === 'remote' ? 'on' : ''}" href="/match/${FID}">Remote</a><a class="${cur === '3d' ? 'on' : ''}" href="/match/${FID}/3d">3D</a></span>`;
+const callsShort = () => FX.st === 'live' ? 'Live · calls open' : FX.st === 'ns' ? 'Not started' : FX.open ? 'Calls open' : 'Read-only';
 const postT = S => FX.st === 'live' ? NOW : S.tlT;
 function callsNote() {
   if (FX.st === 'ns') return 'Calls open when the match starts';
@@ -226,7 +228,7 @@ function makeApp(root, init, desk = false) {
 
   function renderMobile() {
     const live = S.tab === 'live';
-    root.innerHTML = `<div class="status"><span>LIGI</span><span>${callsNote()}</span></div>${mbar()}
+    root.innerHTML = `<div class="status"><a class="st-b" href="/app" title="All matches">LIGI</a>${vsw('remote')}<span>${callsShort()}</span></div>${mbar()}
       ${live ? `<div class="stage">${pitchHTML()}</div>${camsHTML('cams')}${S.sel ? '' : reviewHTML() + `<div class="hint mi"><span class="dot"></span>${FX.open ? 'Tap a player to make a call' : callsNote()}</div>`}` : `<div class="scr" data-scr>${S.tab === 'feed' ? feedHTML(S) : S.tab === 'tl' ? tlHTML(S) : S.tab === 'players' ? playersHTML(S) : playerHTML(S)}</div>`}
       <div class="sheet mi ${live && S.sel ? 'on' : ''}">${live ? remoteHTML(S) : ''}</div>
       <div class="sheet mi ${S.play ? 'on' : ''}">${playHTML(S)}</div>
@@ -242,8 +244,8 @@ function makeApp(root, init, desk = false) {
   }
   function renderDesk() {
     root.innerHTML = `<nav class="d-side mi"><button class="d-live" data-tab="live">${ICON.pitch}LIVE</button><span class="sb-sep"></span>
-        ${[['feed', ICON.feed], ['tl', ICON.tl], ['players', ICON.ppl], 0, ['/map', ICON.map], ['/app', ICON.cal]].map(i => !i ? '<span class="sb-sep"></span>' : i[0][0] === '/' ? `<a class="sb" href="${i[0]}">${i[1]}</a>` : `<button class="sb ${S.dtab === i[0] ? 'on' : ''}" data-dtab="${i[0]}">${i[1]}</button>`).join('')}</nav>
-      <div class="d-top">${mbar(false)}</div>
+        ${[['feed', ICON.feed], ['tl', ICON.tl], ['players', ICON.ppl], 0, ['/map', ICON.map, 'League map'], ['/app', ICON.cal, 'All matches']].map(i => !i ? '<span class="sb-sep"></span>' : i[0][0] === '/' ? `<a class="sb" href="${i[0]}" title="${i[2]}" aria-label="${i[2]}">${i[1]}</a>` : `<button class="sb ${S.dtab === i[0] ? 'on' : ''}" data-dtab="${i[0]}">${i[1]}</button>`).join('')}</nav>
+      <div class="d-top">${mbar(false)}<div class="d-vsw">${vsw('remote')}</div></div>
       <div class="d-stage">${pitchHTML()}</div>${camsHTML('d-cams')}
       ${S.sel ? '' : reviewHTML('d-review') + `<div class="hint mi d-hint"><span class="dot"></span>${FX.open ? 'Click a player to make a call' : callsNote()}</div>`}
       <div class="d-remote mi ${S.sel ? 'on' : ''}">${remoteHTML(S)}</div>

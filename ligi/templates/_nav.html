@@ -1,0 +1,15 @@
+{# The one menu every page shares: where am I, where can I go. Opened by any [data-nav-open] button. #}
+<div class="navsheet hidden" id="navsheet" role="dialog" aria-modal="true" aria-label="Menu">
+  <div class="ns-back" data-nav-close></div>
+  <nav class="ns-box mi">
+    <div class="ns-head"><b>LIGI</b><button class="x" data-nav-close aria-label="Close menu">✕</button></div>
+    <a class="ns-i" href="{{ url_for('views.app_home') }}"><svg class="ic"><use href="#i-list"/></svg><span><b>Matches</b><small>Live now, recent and coming up</small></span></a>
+    <a class="ns-i" href="{{ url_for('views.map_home') }}"><svg class="ic"><use href="#i-map"/></svg><span><b>League map</b><small>Stadiums, clubs and players in 3D</small></span></a>
+    {% if fid is defined %}<div class="ns-sec">This match</div>
+    <a class="ns-i" href="{{ url_for('views.match', fid=fid) }}"><svg class="ic"><use href="#i-pitch"/></svg><span><b>Remote</b><small>Make calls, feed, timeline and video</small></span></a>
+    <a class="ns-i" href="{{ url_for('views.match_3d', fid=fid) }}"><svg class="ic"><use href="#i-cube"/></svg><span><b>3D match centre</b><small>The stadium, referee calls and clips</small></span></a>{% endif %}
+    {% if me and me.role == 'admin' %}<div class="ns-sec">Manage</div>
+    <a class="ns-i" href="{{ url_for('views.admin') }}"><svg class="ic"><use href="#i-admin"/></svg><span><b>Admin</b><small>Moderation, match control, users</small></span></a>{% endif %}
+    <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="ns-i"><svg class="ic"><use href="#i-logout"/></svg><span><b>Sign out</b></span></button></form>
+  </nav>
+</div>

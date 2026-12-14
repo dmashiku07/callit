@@ -38,7 +38,7 @@ function buildTokens() {
   tokens.forEach(t => tokenGroup.remove(t.sprite)); tokens.length = 0;
   [['home', 1], ['away', -1]].forEach(([side, dir]) => S.lineups[side].filter(p => !p.bench).forEach((p, k) => {
     const club = S.fixture[side], color = S.clubs[club].color, card = cardOf(p.id);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tokenTex(p.no, color, card), depthTest: true})); sp.scale.set(4.2, 4.2, 1);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tokenTex(p.no, color, card), depthTest: true})); const ts = isPortrait() ? 6.4 : 4.2; sp.scale.set(ts, ts, 1);
     const b = FORM[(p.slot ?? k) % 11]; sp.userData = {p: {...p, club, side}, base: [b[0] * dir * .92, b[1] * dir], card};
     tokenGroup.add(sp); tokens.push({sprite: sp, p});
   }));
@@ -55,8 +55,14 @@ renderer.domElement.addEventListener('pointerup', e => { if (!downAt || Math.hyp
 let last = performance.now();
 function loop(t) { const dt = Math.min(.05, (t - last) / 1000); last = t; if (S) moveTokens(dt); orbit.update(); renderer.render(scene, camera); requestAnimationFrame(loop); }
 requestAnimationFrame(loop);
-addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); drawClock(); });
-$('#cams').onclick = e => { const b = e.target.closest('[data-cam]'); if (!b) return; const c = {tv: [0, 40, 112], high: [0, 140, 12], goal: [-118, 18, 0], corner: [60, 9, 44]}[b.dataset.cam]; camera.position.set(...c); orbit.target.set(0, 0, -4); };
+/* camera presets: landscape screens look across the pitch, portrait phones look down its length so the whole pitch fits */
+const CAMS = {land: {tv: [0, 40, 112], high: [0, 140, 12], goal: [-118, 18, 0], corner: [60, 9, 44]}, port: {tv: [-128, 64, 0], high: [-38, 178, 0], goal: [-118, 18, 0], corner: [60, 9, 44]}};
+const isPortrait = () => innerWidth / innerHeight < .8;
+function setCam(k) { camera.position.set(...CAMS[isPortrait() ? 'port' : 'land'][k]); orbit.target.set(0, 0, isPortrait() && k === 'tv' ? 0 : -4); }
+function fitView() { const ts = isPortrait() ? 6.4 : 4.2; tokens.forEach(t => t.sprite.scale.set(ts, ts, 1)); camera.aspect = innerWidth / innerHeight; camera.fov = isPortrait() ? 62 : 45; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+let wasPortrait = isPortrait(); fitView(); setCam('tv');
+addEventListener('resize', () => { fitView(); if (wasPortrait !== isPortrait()) { wasPortrait = isPortrait(); setCam('tv'); } drawClock(); });
+$('#cams').onclick = e => { const b = e.target.closest('[data-cam]'); if (b) setCam(b.dataset.cam); };
 
 /* ---------------- live minute ---------------- */
 const minuteNow = () => { if (!S) return 0; if (S.fixture.st === 'ft') return 90; if (S.fixture.st !== 'live' || !S.kickoff_ts) return 0; return Math.max(0, Math.min(90, (Date.now() / 1000 - clockOffset - S.kickoff_ts) / 60)); };
@@ -93,7 +99,7 @@ load(); setInterval(load, 5000);
 /* ---------------- right panel ---------------- */
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x === b)); renderPanel(); });
 const allPlayers = () => S ? ['home', 'away'].flatMap(side => S.lineups[side].filter(p => !p.bench).map(p => ({...p, club: S.fixture[side], side}))) : [];
-function pickPlayer(p) { sel = p; tab = 'call'; document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === 'call')); renderPanel(); }
+function pickPlayer(p) { document.dispatchEvent(new CustomEvent('mc:call')); sel = p; tab = 'call'; document.querySelectorAll('[data-tab]').forEach(x => x.classList.toggle('on', x.dataset.tab === 'call')); renderPanel(); }
 const keep = () => { const a = document.activeElement; return a && a.closest && a.closest('#p-body') && /INPUT|TEXTAREA|SELECT/.test(a.tagName); };
 function renderPanel() { if (!S || keep()) return; const b = $('#p-body'); const C = S.me.can_contribute;
   const gate = C ? '' : `<div class="card" style="background:#13233a;color:#fff"><b>You're following as a ${esc(S.me.role)}</b><p class="sub" style="color:#cbd5e1;margin-top:4px">Contributors make calls during the game. Ask League HQ to turn your account into a contributor account.</p></div>`;
@@ -132,7 +138,7 @@ $('#p-body').addEventListener('click', async e => { const t = e.target;
   } catch (err) { toast(err.message); } });
 
 /* ---------------- admin: match control + record the referee's call ---------------- */
-function renderAdmin() { const box = $('#admin'); if (keep() && box.contains(document.activeElement)) return; box.classList.remove('hidden'); const ps = allPlayers();
+function renderAdmin() { const box = $('#admin'); if (keep() && box.contains(document.activeElement)) return; box.classList.remove('hidden'); document.querySelector('[data-dock=cam] span').textContent = 'Control'; const ps = allPlayers();
   box.innerHTML = `<div class="eyebrow">Admin · match control</div><div class="chips"><button class="chip primary" data-ctl="start">${S.fixture.st === 'live' ? 'Restart' : 'Start now'}</button><button class="chip" data-ctl="end">Full time</button></div>
     <select id="a-player" style="margin-top:8px"><option value="">Player…</option>${ps.map(p => `<option value="${p.id}">${esc(S.clubs[p.club].sh)} #${esc(p.no)} ${esc(p.name)}</option>`).join('')}</select>
     <div class="chips" style="margin-top:6px"><button class="chip" data-ctl="goal">Goal</button><button class="chip" data-ctl="yellow">Yellow</button><button class="chip" data-ctl="red">Red</button></div>

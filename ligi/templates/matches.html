@@ -10,14 +10,15 @@
 </head>
 <body class="matches">
 {% macro card(f, state) %}
-<a class="mcard mi" href="{{ url_for('views.match', fid=f.id) }}">
+<article class="mcard mi"><a class="mc-stretch" href="{{ url_for('views.match', fid=f.id) }}" aria-label="Open {{ f.hname }} v {{ f.aname }}"></a>
   <div class="mt-team"><span class="crest" style="background:{{ f.hcolor }}">{{ f.hshort }}</span><b>{{ f.hname }}</b></div>
   <div class="mt-mid">{% if f.status != 'scheduled' %}<b>{{ f.home_score }}–{{ f.away_score }}</b>{% else %}<b>vs</b>{% endif %}
     {% if f.status == 'live' %}<span class="live">LIVE</span>{% else %}<small>{{ f.day }}</small>{% endif %}</div>
   <div class="mt-team r"><b>{{ f.aname }}</b><span class="crest" style="background:{{ f.acolor }}">{{ f.ashort }}</span></div>
   <div class="mt-tags">{% if f.videos %}<span class="tag yt">▶ Video</span>{% endif %}{% if f.ncalls %}<span class="tag">{{ f.ncalls }} calls</span>{% endif %}
     {% if f.status == 'live' %}<span class="tag on">Calls open</span>{% elif f.status == 'finished' %}<span class="tag {{ 'on' if f.open else '' }}">{{ 'Calls open' if f.open else 'Read-only' }}</span>{% endif %}</div>
-</a>
+  <a class="mt-3d" href="{{ url_for('views.match_3d', fid=f.id) }}">3D view</a>
+</article>
 {% endmacro %}
 <div class="mpage">
   <header class="mtop">

@@ -7,10 +7,13 @@
 </head>
 <body class="stadium-page">
 {% include '_icons.html' %}
+{% include '_nav.html' %}
 <div id="view"></div>
 <a class="brand-box mi" href="{{ url_for('views.map_home') }}#{{ site.id }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>Back to the map</small></div></a>
 
+<div class="mc-tools"><button class="navbtn mi" data-nav-open aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button></div>
 <aside class="panel left mi">
+  <button class="sheet-x" data-sheet-close aria-label="Close">✕</button>
   <div class="ph"><div class="eyebrow" id="m-src">Built-in model</div><h2>{{ site.name }}</h2><p class="sub">{{ site.city }}{% if site.manager %} · Manager {{ site.manager }}{% endif %}</p></div>
   <div class="pb">
     <div class="card"><div class="eyebrow">Navigate</div><div class="chips"><button class="chip on" data-nav="orbit">Map style (orbit)</button><button class="chip" data-nav="walk">Walk inside (game style)</button></div>
@@ -24,6 +27,7 @@
   </div>
 </aside>
 <aside class="panel right mi">
+  <button class="sheet-x" data-sheet-close aria-label="Close">✕</button>
   <div class="ph"><div class="eyebrow" id="r-kick"></div><h2 id="r-title"></h2></div>
   <div class="pb" id="r-body"></div>
 </aside>
@@ -33,6 +37,11 @@
 <div class="prompt mi hidden" id="prompt"></div>
 <div class="lockmsg hidden" id="lockmsg"><div class="mi"><h3>Walk inside</h3><p class="sub">Click to look around with the mouse. <b>W A S D</b> to move, <b>Shift</b> to run, <b>E</b> to use what you're looking at, <b>Esc</b> to stop.<br>On a touch screen: double-tap the floor to walk there.</p><button class="btn primary" style="margin-top:12px" id="golock">Start walking</button></div></div>
 <div id="tags"></div>
+<nav class="mc-dock mi" aria-label="Venue tools">
+  <a href="{{ url_for('views.map_home') }}#{{ site.id }}"><svg class="ic"><use href="#i-back"/></svg><span>Map</span></a>
+  <button data-dock="venue"><svg class="ic"><use href="#i-eye"/></svg><span>Venue</span></button>
+  <button data-dock="rooms"><svg class="ic"><use href="#i-stadium"/></svg><span>Rooms</span></button>
+</nav>
 <div class="toast mi hidden" id="toast"></div>
 <script type="application/json" id="cfg">{{ {"site": {"id": site.id, "type": site.type, "track": site.track}, "role": me.role, "real_role": me.role, "rooms": rooms, "model": model, "persistent": persistent, "default_size": default_size, "club_color": club.color if club else None, "board": [("TFF HQ" if site.type == "hq" else "LIGI"), site.name[:22], "Matchday information"]} | tojson }}</script>
 <script type="module" src="{{ url_for('static', filename='js/stadium.js') }}"></script>

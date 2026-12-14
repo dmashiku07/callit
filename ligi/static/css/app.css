@@ -1,0 +1,136 @@
+/* LIGI app.css: one navigation for every screen, and phone / tablet layouts for the 3D match centre, map, stadium and admin.
+   Loaded after ligi.css (and after remote.css on the remote). Desktop layouts are untouched above 900px. */
+
+/* ---------- the shared menu (opened by any [data-nav-open] button) ---------- */
+.navbtn{width:44px;height:44px;border-radius:15px;display:grid;place-items:center;padding:0;border:0;color:#13233a;flex:none;cursor:pointer}
+.navbtn .ic{width:20px;height:20px}
+.navsheet{position:fixed;inset:0;z-index:60}
+.ns-back{position:absolute;inset:0;background:rgba(15,23,42,.3);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.ns-box{position:absolute;right:18px;top:72px;width:330px;max-width:calc(100vw - 16px);border-radius:22px;padding:8px;display:flex;flex-direction:column;gap:2px;animation:nsin .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes nsin{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.ns-head{display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 12px;font:800 13px 'Space Grotesk','Manrope',sans-serif;letter-spacing:2.5px;color:#13233a}
+.ns-head .x{width:34px;height:34px;border:0;border-radius:11px;background:rgba(255,255,255,.7);color:#334155;font-size:13px}
+.ns-box form{margin:0;display:block}
+.ns-i{display:flex;align-items:center;gap:13px;width:100%;min-height:52px;padding:9px 12px;border:0;border-radius:15px;background:transparent;color:#13233a;text-decoration:none;text-align:left;font:inherit;cursor:pointer}
+.ns-i b{display:block;font:800 14px 'Manrope',system-ui,sans-serif}.ns-i small{display:block;margin-top:1px;font:600 11px 'Manrope',system-ui,sans-serif;color:#5b6b80}
+.ns-i .ic{width:21px;height:21px;color:#f2711c}
+.ns-i:hover{background:rgba(255,255,255,.8)}
+.ns-i.cur{background:#fff;box-shadow:inset 0 0 0 1.5px rgba(242,113,28,.5)}
+.ns-sec{padding:10px 12px 2px;font:800 10px 'Manrope',system-ui,sans-serif;letter-spacing:1.8px;text-transform:uppercase;color:#64748b}
+
+/* ---------- Remote | 3D switch (same match, two views) ---------- */
+.vsw{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:15px}
+.vsw a{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:0 16px;border-radius:12px;font:800 12.5px 'Manrope',system-ui,sans-serif;color:#334155;text-decoration:none}
+.vsw a.on{background:linear-gradient(135deg,#ff9b4f,#f2711c);color:#fff;box-shadow:0 4px 12px rgba(242,113,28,.4)}
+.mc-tools{position:absolute;z-index:7;top:var(--gap,18px);right:var(--gap,18px);display:flex;align-items:center;gap:10px}
+/* remote: top strip on phones, top bar on desktop */
+.status .st-b{color:#13233a;text-decoration:none;font:800 13px 'Space Grotesk','Manrope',sans-serif;letter-spacing:2px}
+.status .vsw a{min-height:28px;padding:0 13px;font-size:12px}
+.d-top{align-items:flex-start}.d-vsw{position:absolute;right:0;top:0}
+
+/* never let a 3D page grow past the screen: on phones a stray wide element makes the browser zoom out */
+body.match-page,body.stadium-page,body[data-z]{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+
+/* docks and sheets exist only on small screens */
+.mc-dock,.sheet-x,.sb-more,.sb-l{display:none}
+body.match-page,body.stadium-page{--dockh:62px}
+
+/* ---------- tablets and narrow desktop windows (901 to 1100 px) ---------- */
+@media (min-width:901px) and (max-width:1100px){
+  .scorebar{min-width:min(420px,44vw)}
+  .match-page .mc-right{display:flex;width:300px}
+  .match-page .mc-left{display:flex;width:210px}
+}
+
+/* ================= PHONES AND SMALL TABLETS (900 px and below) ================= */
+@media (max-width:900px){
+  input,select,textarea{font-size:16px}                       /* stops iOS zooming into a field */
+  .chip,.btn,.zb,.sd-close,.x{min-height:40px}
+  .chip{display:inline-flex;align-items:center}
+  .zb,.sd-close,.x{min-width:40px}
+  .ns-box{left:8px;right:8px;top:auto;bottom:8px;width:auto;max-width:none;padding:10px 10px calc(10px + env(safe-area-inset-bottom));border-radius:26px;animation:nssheet .26s cubic-bezier(.2,.8,.2,1)}
+  @keyframes nssheet{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+
+  /* sheets: the side panels slide up from a dock */
+  .mc-dock{display:flex;position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));height:var(--dockh);z-index:14;border-radius:24px;padding:4px;gap:2px}
+  .mc-dock>*{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;border-radius:18px;color:#334155;text-decoration:none;font:800 10.5px 'Manrope',system-ui,sans-serif}
+  .mc-dock .ic{width:21px;height:21px}
+  .mc-dock>.on{background:rgba(242,113,28,.12);color:#f2711c}
+  .sheet-x{display:grid;place-items:center;position:absolute;z-index:3;top:8px;right:8px;width:38px;height:38px;border:0;border-radius:12px;background:rgba(255,255,255,.75);color:#334155;font-size:13px}
+  .match-page .panel,.stadium-page .panel{display:flex!important;position:fixed;z-index:12;left:8px;right:8px;top:auto;width:auto;bottom:calc(var(--dockh) + 16px + env(safe-area-inset-bottom));height:min(64vh,560px);max-height:calc(100dvh - 140px);transform:translateY(calc(100% + 90px));opacity:0;pointer-events:none;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
+  .match-page .panel.open,.stadium-page .panel.open{transform:none;opacity:1;pointer-events:auto}
+  .match-page .mc-left{height:auto;max-height:min(60vh,500px)}
+  .match-page .mc-right .ph{padding-right:54px}
+  .match-page .mc-right .tabs4{gap:5px}
+
+  /* ---- 3D match centre ---- */
+  .match-page .mc-brand{left:10px;top:10px;transform:none;height:46px}
+  .match-page .mc-tools{top:10px;right:10px;gap:8px}
+  .match-page .mc-tools .vsw{padding:2px}.match-page .mc-tools .vsw a{min-height:38px;padding:0 13px}
+  .match-page .scorebar{top:64px;left:10px;right:10px;transform:none;width:auto;min-width:0;padding:8px 12px 6px;gap:8px;border-radius:18px}
+  .match-page .sc-team{font-size:13px;line-height:1.15;min-width:0}
+  .match-page .sc-mid b{font-size:24px}
+  .match-page .sc-venue{font-size:10.5px}
+  .match-page .clock{left:8px;right:8px;bottom:calc(var(--dockh) + 16px + env(safe-area-inset-bottom));height:96px;grid-template-columns:104px 1fr;column-gap:8px;padding:8px 12px 6px 10px;border-radius:20px}
+  .match-page .hg{gap:6px}.match-page .hg svg{width:28px;height:48px}.match-page .hg b{font-size:21px}.match-page .hg small{font-size:9.5px;line-height:1.2}.match-page .hg em{font-size:10.5px}
+  .match-page .clock-legend{display:none}
+  .match-page .cb3d{top:14px;height:36px}
+  body.sheet-open .clock{display:none}
+  .match-page .toast{top:auto;bottom:calc(var(--dockh) + 120px)}
+
+  /* ---- stadium ---- */
+  .stadium-page .brand-box{left:10px;top:10px;transform:none;height:46px}
+  .stadium-page .mc-tools{top:10px;right:10px}
+  .stadium-page .hud{display:none}
+  .stadium-page .model-credit{left:8px;right:8px;transform:none;white-space:normal;text-align:center;bottom:calc(var(--dockh) + 16px + env(safe-area-inset-bottom))}
+  body.sheet-open .model-credit{display:none}
+  [data-nav=walk],#nav-help{display:none}                      /* walking inside needs a keyboard */
+
+  /* ---- 3D league map ---- */
+  body[data-z] .brand-box{left:10px;top:10px;transform:none;height:44px;padding:0 12px 0 10px}
+  body[data-z] .brand-box small{display:none}
+  body[data-z] .top-right{top:10px;right:10px;gap:8px}
+  body[data-z] .locate-btn,body[data-z] .navbtn{width:44px;height:44px}
+  body[data-z] .clock-pill{height:44px;padding:0 11px;font-size:11px}
+  body[data-z] .left-stack{position:static}
+  body[data-z] .mapctl,body[data-z] .mapctl-read,body[data-z] .m-desk{display:none}
+  body[data-z] .sidebar{position:fixed;z-index:20;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;height:auto;max-height:calc(100dvh - 84px);overflow-y:auto;border-radius:24px;padding:6px;display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+  body[data-z] .sb{width:auto;height:56px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  body[data-z] .sb .ic{width:21px;height:21px}
+  body[data-z] .sb-l{display:block;font:800 10px 'Manrope',system-ui,sans-serif;line-height:1}
+  body[data-z] .sb-sep{display:none}
+  body[data-z] .sb:not(.m-main):not(.sb-more){display:none}
+  body[data-z] .sb-more{display:flex;order:99}
+  body[data-z] [data-tip]::after{display:none}
+  body[data-z].more-open .sidebar{grid-template-columns:repeat(4,1fr)}
+  body[data-z].more-open .sb:not(.m-desk){display:flex}
+  body[data-z].more-open .side-drawer{display:none}
+  body[data-z] .side-drawer{position:fixed;z-index:19;left:8px;right:8px;top:auto;bottom:calc(76px + env(safe-area-inset-bottom));width:auto;max-height:58vh;animation:nssheet .26s cubic-bezier(.2,.8,.2,1)}
+  body[data-z] .inspector-pop{position:fixed;left:8px;right:8px;top:64px;width:auto;max-height:46vh;overflow:auto}
+  body[data-z] .tl,body[data-z].drawer-open .tl{left:8px;right:8px;bottom:calc(76px + env(safe-area-inset-bottom));height:min(66vh,520px)}
+  body[data-z] .toast{top:64px}
+
+  /* ---- admin ---- */
+  .adm-top{flex-wrap:wrap;gap:8px 10px;padding:8px 10px}
+  .adm-top .brand-box small,.adm-top .brand-box>div{display:none}
+  .adm-top .chip{padding:5px 11px;font-size:11.5px}
+  .adm-list{max-height:36vh;overflow:auto}
+  .mback{align-self:flex-start}
+  #detail{scroll-margin-top:72px}
+  .adm-top>form{display:none}
+  .adm-top .navbtn{margin-left:auto}
+  .adm-top .chips{flex-wrap:nowrap}
+  .adm{margin:10px auto;padding:0 10px}
+  .adm-list .item{min-height:50px}
+  .dec-form{grid-template-columns:1fr}
+}
+
+/* phones held sideways: keep the pitch visible */
+@media (max-width:900px) and (max-height:500px){
+  .match-page .clock,.match-page .sc-venue{display:none}
+  .match-page .scorebar{top:10px;left:50%;right:auto;transform:translateX(-50%);width:min(380px,46vw);padding:5px 10px}
+  .match-page .mc-brand small{display:none}
+  .mc-dock{height:50px}.mc-dock>*{flex-direction:row;gap:7px;font-size:11.5px}
+  body.match-page,body.stadium-page{--dockh:50px}
+  .match-page .panel,.stadium-page .panel{height:min(78vh,330px)}
+}

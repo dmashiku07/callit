@@ -6,9 +6,11 @@
 </head>
 <body class="admin-page">
 {% include '_icons.html' %}
+{% include '_nav.html' %}
 <header class="adm-top mi"><a class="brand-box mi" href="{{ url_for('views.app_home') }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>Back to matches</small></div></a>
   <div class="chips"><button class="chip on" data-v="mod">Moderation</button><button class="chip" data-v="users">Users and roles</button></div>
   <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn">Sign out</button></form>
+  <button class="navbtn mi" data-nav-open aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
 </header>
 <main class="adm">
   <section id="v-mod" class="adm-grid">
@@ -30,9 +32,11 @@ const DEC = {yellow: 'Yellow card', red: 'Red card', penalty: 'Penalty', no_foul
 let fid = null, S = null;
 document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b)); $('#v-mod').classList.toggle('hidden', b.dataset.v !== 'mod'); $('#v-users').classList.toggle('hidden', b.dataset.v !== 'users'); if (b.dataset.v === 'users') users(); });
 document.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { document.querySelectorAll('[data-fix]').forEach(x => x.classList.toggle('sel', x === b)); fid = +b.dataset.fix; load(); });
-async function load() { await loadMain(); await loadRemote(); }
+async function load() { await loadMain(); await loadRemote();
+  if (matchMedia('(max-width:900px)').matches) { $('#detail').insertAdjacentHTML('afterbegin', '<button class="chip mback" type="button">↑ All matches</button>'); $('#detail').scrollIntoView({behavior: 'smooth', block: 'start'}); } }
+document.addEventListener('click', e => { if (e.target.closest('.mback')) document.querySelector('.adm-list').scrollIntoView({behavior: 'smooth', block: 'start'}); });
 async function loadMain() { S = await api(`/api/fixtures/${fid}/live`); const f = S.fixture, ps = ['home', 'away'].flatMap(s => S.lineups[s].filter(p => !p.bench).map(p => ({...p, club: f[s]})));
-  $('#detail').innerHTML = `<div class="card"><div class="row" style="margin:0"><h3 style="margin:0">${esc(S.clubs[f.home].name)} ${f.hs} – ${f.as} ${esc(S.clubs[f.away].name)}</h3><a class="btn primary" href="/match/${fid}">Open the match centre</a></div><p class="sub">${esc(S.venue.name)} · ${esc(f.day)} · ${S.counts.contributors} contributors · ${S.counts.contributions} calls</p>
+  $('#detail').innerHTML = `<div class="card"><div class="row" style="margin:0"><h3 style="margin:0">${esc(S.clubs[f.home].name)} ${f.hs} – ${f.as} ${esc(S.clubs[f.away].name)}</h3><a class="btn primary" href="/match/${fid}">Open match</a></div><p class="sub">${esc(S.venue.name)} · ${esc(f.day)} · ${S.counts.contributors} contributors · ${S.counts.contributions} calls</p>
     <div class="chips" style="margin-top:8px"><button class="chip primary" data-ctl="start">${f.st === 'live' ? 'Restart the match now' : 'Start the match now'}</button><button class="chip" data-ctl="end">Full time</button></div></div>
     <div class="card"><div class="eyebrow">Record the referee's call</div><div class="dec-form"><input id="d-min" type="number" min="0" max="130" value="${S.minute ?? 0}" title="Minute"><select id="d-player"><option value="">No player</option>${ps.map(p => `<option value="${p.id}">${esc(S.clubs[p.club].sh)} #${esc(p.no)} ${esc(p.name)}</option>`).join('')}</select><select id="d-dec">${Object.entries(DEC).filter(([k]) => k !== 'agree').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select><input id="d-desc" placeholder="Short description"><button class="btn primary" id="d-go">Record</button></div></div>
     <div class="card"><div class="eyebrow">Referee calls and the crowd</div>${S.decisions.map(d => { const tot = Object.values(d.votes).reduce((a, n) => a + n, 0);

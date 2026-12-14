@@ -8,34 +8,39 @@
 </head>
 <body data-z="far">
 {% include '_icons.html' %}
+{% include '_nav.html' %}
 <div id="map"></div>
 
-<a class="brand-box mi" href="{{ url_for('views.app_home') }}"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>League operations in 3D space</small></div></a>
+<a class="brand-box mi" href="{{ url_for('views.app_home') }}" title="Matches"><span class="n">L<span class="dot">.</span></span><div>LIGI<small>League operations in 3D space</small></div></a>
 <div class="top-right">
   <span class="who-pill mi" id="who"></span>
   <button class="locate-btn mi" id="home-btn" data-tip="Back to all of Tanzania"><svg class="ic"><use href="#i-locate"/></svg></button>
   <div class="clock-pill mi"><span class="live-dot"></span><span id="clock"></span></div>
+  <button class="navbtn mi" data-nav-open aria-label="Menu"><svg class="ic"><use href="#i-menu"/></svg></button>
 </div>
 
 <div class="left-stack">
 <nav class="sidebar mi" id="sidebar" aria-label="League menu">
-  <button class="sb" data-tab="live" data-tip="Matchday live: matches being played now"><svg class="ic"><use href="#i-live"/></svg></button>
-  <button class="sb" data-tab="hq" data-tip="League HQ: TFF headquarters operations"><svg class="ic"><use href="#i-hq"/></svg></button>
-  <button class="sb" data-tab="stadiums" data-tip="Stadiums: managers, fixtures, data vaults"><svg class="ic"><use href="#i-stadium"/></svg></button>
-  <button class="sb" data-tab="clubs" data-tip="Club headquarters: squads and players"><svg class="ic"><use href="#i-shield"/></svg></button>
-  <button class="sb" data-tab="bookings" data-tip="Bookings: stadium and pitch requests"><svg class="ic"><use href="#i-cal"/></svg><span class="sb-badge hidden" id="sb-badge">0</span></button>
+  <a class="sb m-main" href="{{ url_for('views.app_home') }}" data-tip="Matches: live, recent and upcoming"><svg class="ic"><use href="#i-list"/></svg><span class="sb-l">Matches</span></a>
   <span class="sb-sep"></span>
-  <button class="sb" data-panel="players" data-tip="Player registry: search any player"><svg class="ic"><use href="#i-player"/></svg></button>
-  <button class="sb" data-panel="timeline" data-tip="League timeline: the season in 3D"><svg class="ic"><use href="#i-clock"/></svg></button>
-  <button class="sb" id="sb-add" data-tip="Register a player"><svg class="ic"><use href="#i-plus"/></svg></button>
+  <button class="sb m-main" data-tab="live" data-tip="Matchday live: matches being played now"><svg class="ic"><use href="#i-live"/></svg><span class="sb-l">Live</span></button>
+  <button class="sb" data-tab="hq" data-tip="League HQ: TFF headquarters operations"><svg class="ic"><use href="#i-hq"/></svg><span class="sb-l">League HQ</span></button>
+  <button class="sb m-main" data-tab="stadiums" data-tip="Stadiums: managers, fixtures, data vaults"><svg class="ic"><use href="#i-stadium"/></svg><span class="sb-l">Stadiums</span></button>
+  <button class="sb m-main" data-tab="clubs" data-tip="Club headquarters: squads and players"><svg class="ic"><use href="#i-shield"/></svg><span class="sb-l">Clubs</span></button>
+  <button class="sb" data-tab="bookings" data-tip="Bookings: stadium and pitch requests"><svg class="ic"><use href="#i-cal"/></svg><span class="sb-l">Bookings</span><span class="sb-badge hidden" id="sb-badge">0</span></button>
   <span class="sb-sep"></span>
-  <button class="sb" data-panel="basemap" data-tip="Basemap and places"><svg class="ic"><use href="#i-globe"/></svg></button>
-  <button class="sb" data-panel="layers" data-tip="Layers"><svg class="ic"><use href="#i-layers"/></svg></button>
-  <button class="sb" id="sb-orbit" data-tip="Orbit: slowly rotate the map"><svg class="ic"><use href="#i-orbit"/></svg></button>
-  <button class="sb" id="sb-controls" data-tip="Show or hide map controls"><svg class="ic"><use href="#i-dpad"/></svg></button>
+  <button class="sb m-main" data-panel="players" data-tip="Player registry: search any player"><svg class="ic"><use href="#i-player"/></svg><span class="sb-l">Players</span></button>
+  <button class="sb" data-panel="timeline" data-tip="League timeline: the season in 3D"><svg class="ic"><use href="#i-clock"/></svg><span class="sb-l">Timeline</span></button>
+  <button class="sb" id="sb-add" data-tip="Register a player"><svg class="ic"><use href="#i-plus"/></svg><span class="sb-l">Add player</span></button>
   <span class="sb-sep"></span>
-  {% if me.role == 'admin' %}<a class="sb" href="{{ url_for('views.admin') }}" data-tip="Admin: moderation, match control, users"><svg class="ic"><use href="#i-admin"/></svg></a>{% endif %}
-  <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="sb" data-tip="Sign out"><svg class="ic"><use href="#i-logout"/></svg></button></form>
+  <button class="sb" data-panel="basemap" data-tip="Basemap and places"><svg class="ic"><use href="#i-globe"/></svg><span class="sb-l">Basemap</span></button>
+  <button class="sb" data-panel="layers" data-tip="Layers"><svg class="ic"><use href="#i-layers"/></svg><span class="sb-l">Layers</span></button>
+  <button class="sb" id="sb-orbit" data-tip="Orbit: slowly rotate the map"><svg class="ic"><use href="#i-orbit"/></svg><span class="sb-l">Orbit</span></button>
+  <button class="sb m-desk" id="sb-controls" data-tip="Show or hide map controls"><svg class="ic"><use href="#i-dpad"/></svg><span class="sb-l">Controls</span></button>
+  <span class="sb-sep"></span>
+  {% if me.role == 'admin' %}<a class="sb" href="{{ url_for('views.admin') }}" data-tip="Admin: moderation, match control, users"><svg class="ic"><use href="#i-admin"/></svg><span class="sb-l">Admin</span></a>{% endif %}
+  <form action="{{ url_for('auth.logout') }}" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="sb" data-tip="Sign out"><svg class="ic"><use href="#i-logout"/></svg><span class="sb-l">Sign out</span></button></form>
+  <button class="sb sb-more" id="sb-more" aria-label="More"><svg class="ic"><use href="#i-more"/></svg><span class="sb-l">More</span></button>
 </nav>
 <div class="mapctl mi" id="mapctl">
   <button class="mc z" data-act="zin" aria-label="Zoom in">+</button>
