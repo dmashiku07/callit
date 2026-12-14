@@ -56,7 +56,7 @@ function playInfo(key) {
 }
 let ACT = Array(91).fill(0), PEAK = 3;   // calls per minute, and the count that makes a minute a peak
 const AV = ['#0ea5e9', '#8b5cf6', '#14a874', '#e11d48', '#f59e0b', '#13233a', '#ec4899'];
-let POSTS = [], REVIEW = null;
+let POSTS = [], REMOVED = [], REVIEW = null;
 const LIKED = new Set();
 const CAMS = {broadcast: ['Wide', 'M4 8h16v10H4z'], tactical: ['Top', 'M4 4h16v16H4zM12 4v16M4 12h16'], goal: ['Goal', 'M5 18V8h14v10M9 8v10M15 8v10'], follow: ['Follow', 'M12 4a8 8 0 100 16 8 8 0 000-16zM12 9a3 3 0 100 6 3 3 0 000-6z']};
 const CAMT = {broadcast: {rx: 52, rz: 0, s: 1, ty: 0}, tactical: {rx: 0, rz: 0, s: .86, ty: 0}, goal: {rx: 66, rz: 0, s: 1.25, ty: 60}, follow: {rx: 56, rz: -28, s: 1.6, ty: 40}};
@@ -64,6 +64,9 @@ const callLabel = c => G[c][0];
 const nf = n => n >= 1000 ? (n / 1000).toFixed(1).replace('.0', '') + 'k' : String(n);
 
 
+const SYMWIN = 600;   // a play symbol stays on the player for 10 match minutes
+const symBadge = (id, at) => { const x = POSTS.filter(c => c.pid === id && c.call !== 'yellow' && c.call !== 'red' && c.t <= at && at - c.t <= SYMWIN).sort((a, b) => b.t - a.t)[0];
+  return x ? `<i class="sym" title="${callLabel(x.call)}">${G[x.call][1].replace(/width="22" height="22"/, 'width="11" height="11"')}</i>` : ''; };
 const cardBadge = id => { const k = CARDS[id] || FANCARD[id]; return k ? `<i class="card ${CARDS[id] ? '' : 'fan'}" title="${CARDS[id] ? 'Official card' : 'Card called by fans'}" style="background:${k === 'red' ? '#e11d48' : '#facc15'}"></i>` : ''; };
 function place(p, side) {   // starting slot -> percent position on the 2D pitch; the away side plays the other way
   const [fx, z] = FORM[p.slot] || [0, 0]; let x = 50 + z / 68 * 100, y = 50 - fx * .95;
@@ -79,9 +82,11 @@ function apply(d) {
   OFFICIAL.length = 0; Object.keys(CARDS).forEach(k => delete CARDS[k]);
   d.events.filter(e => e.player_id != null && P(e.player_id)).forEach(e => { OFFICIAL.push({m: e.minute, s: 0, type: e.type, pid: String(e.player_id)});
     if (e.type === 'red') CARDS[e.player_id] = 'red'; else if (e.type === 'yellow' && !CARDS[e.player_id]) CARDS[e.player_id] = 'yellow'; });
-  POSTS = d.calls.filter(c => P(c.pid)).map(c => { const n = c.agree + c.disagree;
-    return {id: c.id, who: esc(c.who), ini: esc(c.who.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()), t: c.t, pid: String(c.pid), call: c.call, text: esc(c.text), live: c.live,
-      likes: c.likes, agree: n ? Math.round(c.agree / n * 100) : 50, votes: n, mine: c.mine}; });
+  const ini = n => esc(n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase());
+  const mapCall = c => { const n = c.agree + c.disagree;
+    return {id: c.id, who: esc(c.who), ini: ini(c.who), t: c.t, pid: String(c.pid), call: c.call, text: esc(c.text), live: c.live, likes: c.likes, agree: n ? Math.round(c.agree / n * 100) : 50, votes: n, mine: c.mine,
+      hid: !!c.hid, comments: (c.comments || []).map(m => ({id: m.id, who: esc(m.who), ini: ini(m.who), text: esc(m.text), at: m.at}))}; };
+  POSTS = d.calls.filter(c => P(c.pid)).map(mapCall); REMOVED = (d.removed || []).filter(c => P(c.pid)).map(mapCall);
   Object.keys(FANCARD).forEach(k => delete FANCARD[k]);
   POSTS.forEach(x => { if (x.call === 'red') FANCARD[x.pid] = 'red'; else if (x.call === 'yellow' && !FANCARD[x.pid]) FANCARD[x.pid] = 'yellow'; });
   LIKED.clear(); POSTS.forEach(x => x.mine.includes('like') && LIKED.add(x.id));
@@ -105,12 +110,13 @@ function callsNote() {
   return 'Calls open';
 }
 
-function pitchHTML() {
+function pitchHTML(S) {
+  const at = FX.st === 'live' ? NOW : S.tlT;
   const L = (s) => `<i class="ln" style="${s}"></i>`;
   return `<div class="plane">${L('inset:0;border-radius:4px')}${L('left:0;right:0;top:50%;height:0;border-width:2px 0 0')}${L('left:50%;top:50%;width:76px;height:76px;margin:-38px;border-radius:50%')}
     ${L('left:22%;right:22%;top:0;height:16%;border-top:0')}${L('left:36%;right:36%;top:0;height:6%;border-top:0')}${L('left:22%;right:22%;bottom:0;height:16%;border-bottom:0')}${L('left:36%;right:36%;bottom:0;height:6%;border-bottom:0')}
     ${L('left:50%;top:16%;width:40px;height:20px;margin-left:-20px;border-radius:0 0 40px 40px;border-top:0;transform:translateY(-1px)')}${L('left:50%;bottom:16%;width:40px;height:20px;margin-left:-20px;border-radius:40px 40px 0 0;border-bottom:0')}
-    ${PL.filter(p => !p.bench).map(p => `<div class="tok" data-pid="${p.id}" style="left:${p.x}%;top:${p.y}%"><span class="nm">#${p.no} ${p.name}</span><div class="disc" style="background:${CLUBS[p.club].color}">${p.no}${cardBadge(p.id)}</div><i class="stem"></i></div>`).join('')}
+    ${PL.filter(p => !p.bench).map(p => `<div class="tok" data-pid="${p.id}" style="left:${p.x}%;top:${p.y}%"><span class="nm">#${p.no} ${p.name}</span><div class="disc" style="background:${CLUBS[p.club].color}">${p.no}${cardBadge(p.id)}${symBadge(p.id, at)}</div><i class="stem"></i></div>`).join('')}
     <i class="ball" style="left:58%;top:47%"></i></div>`;
 }
 function setCam(root, cam) {
@@ -137,14 +143,18 @@ function remoteHTML(S) {
     <div class="keys">${CALL_ORDER.map(c => `<button class="key ${S.call === c ? 'on' : ''}" data-call="${c}"><span class="gl">${G[c][1]}</span>${G[c][0]}</button>`).join('')}</div>
     <div class="post-row"><input placeholder="Why? (optional)" data-why value="${esc(S.why || '')}"><button class="btn-or" data-post ${S.call ? '' : 'disabled'}>Post at ${fmt(postT(S))}</button></div>${FX.st === 'live' ? '' : '<div class="mini" style="border:0;padding:6px 0 0">Stamped at the moment chosen on the timeline. Change it there.</div>'}`;
 }
-function postHTML(x, hot) {
-  if (x.ad) return `<div class="ad"><span class="lg">K</span><div style="flex:1"><div class="sp">SPONSORED · HALF-TIME DEAL</div><b>Kilele Cola · 2 for 1 at the stadium</b><small>Shown to 48,210 fans calling this match</small></div></div>`;
-  const p = P(x.pid), c = CLUBS[p.club];
+function ago(at) { const t = Math.max(0, Math.round(Date.now() / 1000 + SKEW - at)); return t < 60 ? 'just now' : t < 3600 ? Math.floor(t / 60) + 'm' : t < 86400 ? Math.floor(t / 3600) + 'h' : Math.floor(t / 86400) + 'd'; }
+function postHTML(x, hot, S, mode = 'feed') {
+  const p = P(x.pid), c = CLUBS[p.club], open = !!S.open[x.id];
+  const thread = open ? `<div class="cmts">${x.comments.map(m => `<div class="cm"><span class="pa sm" style="background:${AV[m.id % AV.length]}">${m.ini}</span><div><b>${m.who}</b><small>${ago(m.at)}</small><p>${m.text}</p></div></div>`).join('') || '<p class="cm-none">No comments yet. Start the conversation.</p>'}
+    <div class="cm-new"><input data-cin="${x.id}" maxlength="280" placeholder="Add a comment" value="${esc(S.cdraft[x.id] || '')}"><button class="btn-or" data-csend="${x.id}">Post</button></div></div>` : '';
+  const keep = mode === 'hidden' ? `<button class="act" data-hideme="${x.id}" data-on="0">Unhide</button>` : mode === 'removed' ? `<button class="act" data-restore="${x.id}">Restore</button>`
+    : `<button class="act" data-hideme="${x.id}" data-on="1">Hide</button>${ME.admin ? `<button class="act" data-remove="${x.id}" title="Remove for everyone">Remove</button>` : ''}`;
   return `<div class="post mi ${hot ? 'hot' : ''}" data-post-id="${x.id}" data-t="${x.t}"><div class="ph"><span class="pa" style="background:${AV[x.id % AV.length]}">${x.ini}</span><div><b>${x.who}</b><small>${x.live ? 'Called live' : 'Review call'}</small></div><button class="tchip" data-jump="${x.t}">${fmt(x.t)}</button></div>
     <div class="callrow"><span class="badge">${G[x.call][1].replace('class="cardg" style="', 'class="cardg" style="width:9px;height:12px;').replace(/width="22" height="22"/, 'width="13" height="13"').replace(/stroke="#13233a"/g, 'stroke="#fff"')} ${callLabel(x.call)}</span><span class="on-p"><i style="background:${c.color}">${p.no}</i>${p.name} · ${c.short}</span>${MATCH.on ? `<button class="watch" data-play="p${x.id}"><svg width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>Watch</button>` : ''}</div>
     <p>${x.text}</p>
-    <div class="acts"><button class="act ${LIKED.has(x.id) ? 'on' : ''}" data-like="${x.id}">${ICON.heart}${nf(x.likes)}</button><button class="act ${x.mine.includes('agree') ? 'on' : ''}" data-react="agree" data-cid="${x.id}" title="Agree">✓</button><button class="act bad ${x.mine.includes('disagree') ? 'on' : ''}" data-react="disagree" data-cid="${x.id}" title="Disagree">✕</button>${ME.admin ? `<button class="act" data-hide="${x.id}">Hide</button>` : ''}
-      <div class="agree"><div class="vbar"><i style="width:${x.agree}%;background:#14a874"></i><i style="width:${100 - x.agree}%;background:#e11d48"></i></div><small>${x.votes ? `${x.agree}% agree · ${100 - x.agree}% disagree` : 'No votes yet'}</small></div></div></div>`;
+    <div class="acts"><button class="act ${LIKED.has(x.id) ? 'on' : ''}" data-like="${x.id}">${ICON.heart}${nf(x.likes)}</button><button class="act ${open ? 'on' : ''}" data-comments="${x.id}" title="Comments">${ICON.chat}${x.comments.length}</button><button class="act ${x.mine.includes('agree') ? 'on' : ''}" data-react="agree" data-cid="${x.id}" title="Agree">✓</button><button class="act bad ${x.mine.includes('disagree') ? 'on' : ''}" data-react="disagree" data-cid="${x.id}" title="Disagree">✕</button>${keep}
+      <div class="agree"><div class="vbar"><i style="width:${x.agree}%;background:#14a874"></i><i style="width:${100 - x.agree}%;background:#e11d48"></i></div><small>${x.votes ? `${x.agree}% agree · ${100 - x.agree}% disagree` : 'No votes yet'}</small></div></div>${thread}</div>`;
 }
 function trackHTML(head) {
   return `<div class="track" data-track><i class="rail"></i><i class="played" style="width:${NOW / 5400 * 100}%"></i><i class="ht" style="left:50%"></i>
@@ -152,10 +162,14 @@ function trackHTML(head) {
     <i class="head" data-t="${fmt(head)}" style="left:${head / 5400 * 100}%"></i></div>`;
 }
 function feedHTML(S) {
-  const posts = POSTS.filter(x => x.ad || S.filter === 'all' || (S.filter === 'cards' && ['yellow', 'red'].includes(x.call)) || (S.filter === 'great' && ['great', 'keypass', 'goal', 'save'].includes(x.call)) || (S.filter === 'disputed' && x.agree < 65)).slice().sort((a, b) => a.t - b.t);
-  return `<div class="mt mi"><div class="mt-row"><span>${CLUBS[FX.home].short} ${FX.hs}–${FX.as} ${CLUBS[FX.away].short}</span><b data-mt-label>${fmt(S.feedT)}</b><span>${POSTS.length} calls</span></div>${trackHTML(S.feedT)}</div>
-    <div class="chips">${[['all', 'All calls'], ['cards', 'Cards'], ['great', 'Great plays'], ['disputed', 'Disputed']].map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>
-    ${posts.map(x => postHTML(x, x.id === S.hot)).join('')}<p style="text-align:center;color:var(--mut);font-size:11px;margin:4px 0 0">${FX.st === 'live' ? 'Live · new calls appear at the bottom' : posts.length ? 'End of the calls' : 'No calls on this match yet.'}</p>`;
+  const mine = POSTS.filter(x => !x.hid), mode = S.filter === 'hidden' ? 'hidden' : S.filter === 'removed' ? 'removed' : 'feed';
+  const base = mode === 'hidden' ? POSTS.filter(x => x.hid) : mode === 'removed' ? REMOVED : mine;
+  const posts = base.filter(x => mode !== 'feed' || S.filter === 'all' || (S.filter === 'cards' && ['yellow', 'red'].includes(x.call)) || (S.filter === 'great' && ['great', 'keypass', 'goal', 'save'].includes(x.call)) || (S.filter === 'disputed' && x.agree < 65)).slice().sort((a, b) => a.t - b.t);
+  const tabs = [['all', 'All calls'], ['cards', 'Cards'], ['great', 'Great plays'], ['disputed', 'Disputed'], ['hidden', `Hidden (${POSTS.length - mine.length})`]].concat(ME.admin ? [['removed', `Removed (${REMOVED.length})`]] : []);
+  const empty = mode === 'hidden' ? 'Nothing hidden. Posts you hide are kept here so you can bring them back.' : mode === 'removed' ? 'Nothing removed.' : FX.st === 'live' ? 'Live · new calls appear at the bottom' : posts.length ? 'End of the calls' : 'No calls on this match yet.';
+  return `<div class="mt mi"><div class="mt-row"><span>${CLUBS[FX.home].short} ${FX.hs}–${FX.as} ${CLUBS[FX.away].short}</span><b data-mt-label>${fmt(S.feedT)}</b><span>${mine.length} calls</span></div>${trackHTML(S.feedT)}</div>
+    <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>
+    ${posts.map(x => postHTML(x, x.id === S.hot, S, mode)).join('')}<p style="text-align:center;color:var(--mut);font-size:11px;margin:4px 0 0">${posts.length && mode !== 'feed' ? '' : empty}</p>`;
 }
 function playHTML(S) {
   const pl = S.play; if (!pl) return '';
@@ -217,13 +231,13 @@ function playerHTML(S) {
       <div class="big" style="background:${c.color}">${p.no}</div><h3>${p.name}</h3><small style="color:var(--mut);font-weight:700">${c.name} · ${p.pos}</small></div>
     <div class="tiles">${[[fanScore(p.id), 'FAN SCORE', 1], [posts.length, 'CALLS ON HIM'], [agreePct(p.id), 'FANS AGREE'], [posts.filter(x => x.call === 'great').length, 'GREAT PLAYS'], [posts.filter(x => x.call === 'keypass').length, 'KEY PASSES'], [posts.filter(x => x.call === 'foul').length, 'FOULS CALLED']].map(([v, l, o]) => `<div class="tile mi"><b${o ? ' style="color:var(--or)"' : ''}>${v}</b><small>${l}</small></div>`).join('')}</div>
     <div class="mt mi" style="position:static"><div class="mt-row"><span>WHEN FANS NOTICED HIM</span><b>${posts.length} top moments</b></div><div class="track"><i class="rail"></i><i class="played" style="width:${NOW / 5400 * 100}%"></i><i class="ht" style="left:50%"></i>${marks}</div></div>
-    ${posts.map(x => postHTML(x)).join('') || '<div class="mo mi"><p style="margin:0;color:var(--mut)">No posts about him yet. Be the first to make a call.</p></div>'}
+    ${posts.map(x => postHTML(x, false, S)).join('') || '<div class="mo mi"><p style="margin:0;color:var(--mut)">No posts about him yet. Be the first to make a call.</p></div>'}
     ${FX.open ? `<button class="btn-or" style="width:100%;padding:13px" data-call-on="${p.id}">Make a call on #${p.no}</button>` : ''}`;
 }
 
 /* ---------- one working app, used for each phone and for the desktop ---------- */
 function makeApp(root, init, desk = false) {
-  const S = Object.assign({tab: 'live', sel: null, call: null, why: '', cam: 'broadcast', filter: 'all', feedT: 0, hot: null, tlT: 0, zoom: [0, 90], zk: 'full', pclub: '', q: '', player: '', dtab: 'feed', drawer: false, play: null}, init);
+  const S = Object.assign({tab: 'live', sel: null, call: null, why: '', cam: 'broadcast', filter: 'all', feedT: 0, hot: null, tlT: 0, zoom: [0, 90], zk: 'full', pclub: '', q: '', player: '', open: {}, cdraft: {}, dtab: 'feed', drawer: false, play: null}, init);
   const toast = t => { const el = $('.toast', root); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1800); };
   const act = fn => fn().catch(err => toast(err.message));
   const mbar = (menu = true) => { const h = CLUBS[FX.home], a = CLUBS[FX.away], live = FX.st === 'live';
@@ -232,12 +246,12 @@ function makeApp(root, init, desk = false) {
   function renderMobile() {
     const live = S.tab === 'live';
     root.innerHTML = `<div class="status"><a class="st-b" href="/app" title="All matches">LIGI</a>${vsw('remote')}<span>${callsShort()}</span></div>${mbar()}
-      ${live ? `<div class="stage">${pitchHTML()}</div>${camsHTML('cams')}${S.sel ? '' : reviewHTML() + `<div class="hint mi"><span class="dot"></span>${FX.open ? 'Tap a player to make a call' : callsNote()}</div>`}` : `<div class="scr" data-scr>${S.tab === 'feed' ? feedHTML(S) : S.tab === 'tl' ? tlHTML(S) : S.tab === 'players' ? playersHTML(S) : playerHTML(S)}</div>`}
+      ${live ? `<div class="stage">${pitchHTML(S)}</div>${camsHTML('cams')}${S.sel ? '' : reviewHTML() + `<div class="hint mi"><span class="dot"></span>${FX.open ? 'Tap a player to make a call' : callsNote()}</div>`}` : `<div class="scr" data-scr>${S.tab === 'feed' ? feedHTML(S) : S.tab === 'tl' ? tlHTML(S) : S.tab === 'players' ? playersHTML(S) : playerHTML(S)}</div>`}
       <div class="sheet mi ${live && S.sel ? 'on' : ''}">${live ? remoteHTML(S) : ''}</div>
       <div class="sheet mi ${S.play ? 'on' : ''}">${playHTML(S)}</div>
       <nav class="nav mi"><button class="nb ${S.tab === 'feed' ? 'on' : ''}" data-tab="feed">${ICON.feed}Feed</button><button class="nb ${S.tab === 'tl' ? 'on' : ''}" data-tab="tl">${ICON.tl}Timeline</button>
         <button class="nb-live ${live ? 'on' : ''}" data-tab="live">${ICON.pitch}<small>LIVE</small></button>
-        <button class="nb ${['players', 'player'].includes(S.tab) ? 'on' : ''}" data-tab="players">${ICON.ppl}Players</button><button class="nb" data-drawer>${ICON.menu}More</button></nav>
+        <button class="nb ${['players', 'player'].includes(S.tab) ? 'on' : ''}" data-tab="players">${ICON.ppl}Players</button><a class="nb" href="/app" title="All matches">${ICON.cal}Matches</a></nav>
       <div class="scrim ${S.drawer ? 'on' : ''}" data-drawer></div>
       <div class="drawer mi ${S.drawer ? 'on' : ''}"><div class="dh"><span class="logo">L<i></i></span><div><b style="color:var(--ink)">LIGI</b><br><small style="color:var(--mut)">Make the call</small></div></div>
         <a class="di" href="/app">${ICON.cal}All matches</a><a class="di" href="/map">${ICON.map}League map</a><a class="di" href="/match/${FID}/3d">${ICON.pitch}3D match centre</a>${ME.admin ? `<a class="di" href="/admin">${ICON.gear}Admin</a>` : ''}<button class="di" data-logout>${ICON.back}Sign out</button>
@@ -249,7 +263,7 @@ function makeApp(root, init, desk = false) {
     root.innerHTML = `<nav class="d-side mi"><button class="d-live" data-tab="live">${ICON.pitch}LIVE</button><span class="sb-sep"></span>
         ${[['feed', ICON.feed], ['tl', ICON.tl], ['players', ICON.ppl], 0, ['/map', ICON.map, 'League map'], ['/app', ICON.cal, 'All matches']].map(i => !i ? '<span class="sb-sep"></span>' : i[0][0] === '/' ? `<a class="sb" href="${i[0]}" title="${i[2]}" aria-label="${i[2]}">${i[1]}</a>` : `<button class="sb ${S.dtab === i[0] ? 'on' : ''}" data-dtab="${i[0]}">${i[1]}</button>`).join('')}</nav>
       <div class="d-top">${mbar(false)}<div class="d-vsw">${vsw('remote')}</div></div>
-      <div class="d-stage">${pitchHTML()}</div>${camsHTML('d-cams')}
+      <div class="d-stage">${pitchHTML(S)}</div>${camsHTML('d-cams')}
       ${S.sel ? '' : reviewHTML('d-review') + `<div class="hint mi d-hint"><span class="dot"></span>${FX.open ? 'Click a player to make a call' : callsNote()}</div>`}
       <div class="d-remote mi ${S.sel ? 'on' : ''}">${remoteHTML(S)}</div>
       <div class="d-remote mi ${S.play ? 'on' : ''}">${playHTML(S)}</div>
@@ -299,7 +313,11 @@ function makeApp(root, init, desk = false) {
     }
     if (q('[data-rv]')) { const v = q('[data-rv]').dataset.rv; return act(async () => { await api(`/api/decisions/${REVIEW.id}/vote`, {choice: v}); await refresh(); toast('Your verdict is in'); render(); }); }
     if (q('[data-like]') || q('[data-react]')) { const b = q('[data-like]') || q('[data-react]'); return act(async () => { await api(`/api/calls/${b.dataset.like || b.dataset.cid}/react`, {kind: b.dataset.like ? 'like' : b.dataset.react}); await refresh(); S._y = $('[data-scr]', root)?.scrollTop ?? null; render(); }); }
-    if (q('[data-hide]')) { const id = q('[data-hide]').dataset.hide; return act(async () => { await api(`/api/calls/${id}/hide`, {}); await refresh(); S._y = $('[data-scr]', root)?.scrollTop ?? null; render(); }); }
+    if (q('[data-comments]')) { const id = q('[data-comments]').dataset.comments; keepScroll(); S.open[id] = !S.open[id]; return render(); }
+    if (q('[data-csend]')) { const id = q('[data-csend]').dataset.csend, text = ($(`[data-cin="${id}"]`, root)?.value || '').trim(); if (!text) return;
+      return act(async () => { await api(`/api/calls/${id}/comments`, {text}); S.cdraft[id] = ''; S.open[id] = true; await refresh(); keepScroll(); render(); }); }
+    if (q('[data-hideme]')) { const b = q('[data-hideme]'), on = b.dataset.on === '1'; return act(async () => { await api(`/api/calls/${b.dataset.hideme}/hide-me`, {on}); await refresh(); keepScroll(); render(); toast(on ? 'Hidden. Find it under Hidden.' : 'Back in your feed'); }); }
+    if (q('[data-remove]') || q('[data-restore]')) { const b = q('[data-remove]') || q('[data-restore]'), rm = !!b.dataset.remove; return act(async () => { await api(`/api/calls/${b.dataset.remove || b.dataset.restore}/${rm ? 'hide' : 'restore'}`, {}); await refresh(); keepScroll(); render(); toast(rm ? 'Removed for everyone. Admins find it under Removed.' : 'Restored'); }); }
     if (q('[data-filter]')) { S.filter = q('[data-filter]').dataset.filter; return render(); }
     if (q('[data-jump]')) { S.play = null; S.tlT = +q('[data-jump]').dataset.jump; S.zk = 'full'; S.zoom = [0, 90]; if (desk) S.dtab = 'tl'; else S.tab = 'tl'; return render(); }
     if (q('[data-to-feed]')) { S.play = null; S.feedT = +q('[data-to-feed]').dataset.toFeed; const p = POSTS.filter(x => !x.ad).sort((a, b) => Math.abs(a.t - S.feedT) - Math.abs(b.t - S.feedT))[0]; if (p) S.hot = p.id; S.filter = 'all'; if (desk) S.dtab = 'feed'; else S.tab = 'feed'; return render(); }
@@ -316,7 +334,10 @@ function makeApp(root, init, desk = false) {
     if (q('[data-back]')) { if (desk) S.dtab = 'players'; else S.tab = 'players'; return render(); }
     if (q('[data-call-on]')) { S.sel = q('[data-call-on]').dataset.callOn; S.tab = 'live'; S.call = null; return render(); }
   });
+  const keepScroll = () => { S._y = $('[data-scr]', root)?.scrollTop ?? null; };
+  root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-cin]')) { e.preventDefault(); $(`[data-csend="${e.target.dataset.cin}"]`, root).click(); } });
   root.addEventListener('input', e => {
+    if (e.target.matches('[data-cin]')) S.cdraft[e.target.dataset.cin] = e.target.value;
     if (e.target.matches('[data-scrub]')) { S.tlT = +e.target.value; const v = e.target; render(); const n = $('[data-scrub]', root); n && n.focus(); }
     if (e.target.matches('[data-q]')) { S.q = e.target.value; render(); const n = $('[data-q]', root); n.focus(); n.setSelectionRange(S.q.length, S.q.length); }
     if (e.target.matches('[data-why]')) S.why = e.target.value;

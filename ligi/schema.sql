@@ -208,4 +208,20 @@ CREATE INDEX IF NOT EXISTS ix_mev_fix ON match_events(fixture_id);
 CREATE INDEX IF NOT EXISTS ix_con_fix ON contributions(fixture_id);
 CREATE INDEX IF NOT EXISTS ix_con_user ON contributions(user_id);
 CREATE INDEX IF NOT EXISTS ix_dec_fix ON ref_decisions(fixture_id);
-CREATE INDEX IF NOT EXISTS ix_calls_fix ON calls(fixture_id)
+CREATE INDEX IF NOT EXISTS ix_calls_fix ON calls(fixture_id);
+
+CREATE TABLE IF NOT EXISTS call_comments (
+    id SERIAL PRIMARY KEY,
+    call_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    created_at BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS call_hides (
+    call_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    PRIMARY KEY (call_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_comments_call ON call_comments(call_id)

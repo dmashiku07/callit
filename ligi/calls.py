@@ -79,12 +79,19 @@ def remote(fid):
         d[r["kind"]] += 1
         if r["user_id"] == u["id"]:
             d["mine"].append(r["kind"])
-    calls = []
-    for c in query("SELECT c.id, c.player_id, c.kind, c.note, c.t, c.live, u.name FROM calls c JOIN users u ON u.id=c.user_id "
-                   "WHERE c.fixture_id=%s AND c.hidden=0 ORDER BY c.t, c.id", (fid,)):
+    comments = {}
+    for cm in query("SELECT cm.id, cm.call_id, cm.body, cm.created_at, u.name FROM call_comments cm JOIN calls c ON c.id=cm.call_id JOIN users u ON u.id=cm.user_id "
+                    "WHERE c.fixture_id=%s ORDER BY cm.id", (fid,)):
+        comments.setdefault(cm["call_id"], []).append({"id": cm["id"], "who": short_name(cm["name"]), "text": cm["body"], "at": cm["created_at"]})
+    mine_hidden = {h["call_id"] for h in query("SELECT h.call_id FROM call_hides h JOIN calls c ON c.id=h.call_id WHERE c.fixture_id=%s AND h.user_id=%s", (fid, u["id"]))}
+
+    def out(c):
         d = react.get(c["id"], {"like": 0, "agree": 0, "disagree": 0, "mine": []})
-        calls.append({"id": c["id"], "who": short_name(c["name"]), "pid": c["player_id"], "call": c["kind"], "text": c["note"] or "",
-                      "t": c["t"], "live": c["live"], "likes": d["like"], "agree": d["agree"], "disagree": d["disagree"], "mine": d["mine"]})
+        return {"id": c["id"], "who": short_name(c["name"]), "pid": c["player_id"], "call": c["kind"], "text": c["note"] or "", "t": c["t"], "live": c["live"],
+                "likes": d["like"], "agree": d["agree"], "disagree": d["disagree"], "mine": d["mine"], "comments": comments.get(c["id"], []), "hid": c["id"] in mine_hidden}
+    rows = query("SELECT c.id, c.player_id, c.kind, c.note, c.t, c.live, c.hidden, u.name FROM calls c JOIN users u ON u.id=c.user_id WHERE c.fixture_id=%s ORDER BY c.t, c.id", (fid,))
+    calls = [out(c) for c in rows if not c["hidden"]]
+    removed = [out(c) for c in rows if c["hidden"]] if u["role"] == "admin" else []   # removed for everyone by an admin; only admins see these
     votes = {}
     for v in query("SELECT decision_id, choice, user_id FROM contributions WHERE fixture_id=%s AND kind='verdict'", (fid,)):
         votes.setdefault(v["decision_id"], []).append(v)
@@ -98,7 +105,7 @@ def remote(fid):
     v = query("SELECT * FROM match_videos WHERE fixture_id=%s", (fid,), one=True)
     st = {"finished": "ft", "live": "live", "scheduled": "ns"}[f["status"]]
     return jsonify(fixture={"id": f["id"], "st": st, "hs": f["home_score"], "as": f["away_score"], "home": f["home"], "away": f["away"]},
-                   server_ts=now(), t=clock(f), clubs=clubs, players=players, events=events, calls=calls, review=review,
+                   server_ts=now(), t=clock(f), clubs=clubs, players=players, events=events, calls=calls, removed=removed, review=review,
                    video={"yt": v["youtube_id"], "k1": v["k1"] or 0, "k2": v["k2"], "lead": v["lead"] if v["lead"] is not None else 10} if v else None,
                    rules=rules(f), me={"id": u["id"], "is_admin": u["role"] == "admin"})
 
@@ -156,8 +163,43 @@ def react(cid):
 @bp.post("/calls/<int:cid>/hide")
 @roles_required("admin")
 def hide(cid):
+    """Admin moderation: remove a call for everyone. It stays in the admin's Removed list and can be restored."""
     execute("UPDATE calls SET hidden=1 WHERE id=%s", (cid,))
     return jsonify(ok=True)
+
+
+@bp.post("/calls/<int:cid>/restore")
+@roles_required("admin")
+def restore(cid):
+    execute("UPDATE calls SET hidden=0 WHERE id=%s", (cid,))
+    return jsonify(ok=True)
+
+
+@bp.post("/calls/<int:cid>/hide-me")
+@login_required
+def hide_me(cid):
+    """Personal: hide a call from my own feed, or bring it back (on=false). Hidden calls are listed under Hidden."""
+    if not query("SELECT id FROM calls WHERE id=%s", (cid,), one=True):
+        return bad("That call is gone.", 404)
+    u = current_user()
+    execute("DELETE FROM call_hides WHERE call_id=%s AND user_id=%s", (cid, u["id"]))
+    if body().get("on", True):
+        execute("INSERT INTO call_hides (call_id, user_id) VALUES (%s,%s)", (cid, u["id"]))
+    return jsonify(ok=True)
+
+
+@bp.post("/calls/<int:cid>/comments")
+@login_required
+def comment(cid):
+    if not query("SELECT id FROM calls WHERE id=%s AND hidden=0", (cid,), one=True):
+        return bad("That call is gone.", 404)
+    u, text = current_user(), (body().get("text") or "").strip()[:280]
+    if not text:
+        return bad("Write something first.")
+    if query("SELECT COUNT(*) AS n FROM call_comments WHERE user_id=%s AND created_at>%s", (u["id"], now() - 60), one=True)["n"] >= 10:
+        return bad("Slow down a little: ten comments a minute is the limit.", 429)
+    row = execute("INSERT INTO call_comments (call_id, user_id, body, created_at) VALUES (%s,%s,%s,%s) RETURNING id", (cid, u["id"], text, now()))
+    return jsonify(id=row["id"])
 
 
 @bp.post("/decisions/<int:did>/vote")
