@@ -63,10 +63,17 @@ async function loadRemote() { const R = await api(`/api/fixtures/${fid}/remote`)
     <div class="chips"><button class="chip primary" data-rc="video">Save video</button><button class="chip" data-rc="novideo">Remove video</button></div>
     <div class="eyebrow" style="margin-top:14px">Calls on this match</div>
     <p class="sub">${state} Default after full time: <input id="rc-hours" type="number" min="0" max="2160" value="${r.hours}" style="max-width:90px"> hours (0 = read-only at full time). <button class="chip" data-rc="hours">Save default</button></p>
+    <div class="eyebrow" style="margin-top:14px">Official timeline (goals, cards, substitutions, VAR)</div>
+    <p class="sub">${R.tl.length} events on this match. The sample replaces this match's events and score with a made-up game so you can see the timeline; the API sync reads the same shape from API-Football.</p>
+    <div class="chips"><button class="chip primary" data-rc="sample">Load sample match events</button><button class="chip" data-rc="tlclear">Clear timeline</button></div>
+    <div class="row" style="margin-top:8px"><input id="rc-ext" placeholder="API-Football fixture id"><button class="chip" data-rc="sync">Sync from API</button></div>
     <div class="chips"><button class="chip ${r.mode ? '' : 'on'}" data-rc="auto">Follow default</button><button class="chip ${r.mode === 'open' ? 'on' : ''}" data-rc="open">Keep open</button><button class="chip ${r.mode === 'closed' ? 'on' : ''}" data-rc="closed">Close now (read-only)</button></div></div>`); }
 $('#detail').addEventListener('click', async e => { const b = e.target.closest('[data-rc]'); if (!b) return; const a = b.dataset.rc; try {
   if (a === 'video' || a === 'novideo') await api(`/api/fixtures/${fid}/video`, {url: a === 'video' ? $('#rc-url').value : '', k1: $('#rc-k1').value, k2: $('#rc-k2').value, lead: $('#rc-lead').value});
   else if (a === 'hours') await api('/api/settings/call-window', {hours: $('#rc-hours').value});
+  else if (a === 'sample') await api(`/api/fixtures/${fid}/timeline/sample`, {});
+  else if (a === 'tlclear') await api(`/api/fixtures/${fid}/timeline/clear`, {});
+  else if (a === 'sync') await api(`/api/fixtures/${fid}/timeline/sync`, {ext_id: $('#rc-ext').value});
   else await api(`/api/fixtures/${fid}/call-window`, {mode: a});
   toast('Saved'); load(); } catch (err) { toast(err.message); } });
 let U = [];

@@ -5,6 +5,7 @@ import re
 from flask import Blueprint, abort, jsonify, request
 
 from .db import execute, now, query
+from .tl import timeline_for
 from .util import ROLES, ROOMS, can_open, current_user, login_required, roles_required
 
 bp = Blueprint("api", __name__)
@@ -258,7 +259,7 @@ def fixture_live(fid):
     notes = [{"minute": c["minute"], "note": c["note"], "by": c["user_name"], "status": c["status"]} for c in cons if c["kind"] == "note"][:40]
     mine = [{"kind": c["kind"], "minute": c["minute"], "player_id": c["player_id"], "choice": c["choice"], "note": c["note"], "status": c["status"]}
             for c in cons if c["user_id"] == u["id"]][:30]
-    return jsonify(fixture=fx_out(f, jan1), minute=live_minute(f), kickoff_ts=f["kickoff_ts"], server_ts=now(), venue=venue, clubs=clubs,
+    return jsonify(tl=timeline_for(fid), fixture=fx_out(f, jan1), minute=live_minute(f), kickoff_ts=f["kickoff_ts"], server_ts=now(), venue=venue, clubs=clubs,
                    lineups={"home": lineup(fid, f["home"]), "away": lineup(fid, f["away"])},
                    events=[{"minute": e["minute"], "type": e["type"], "player_id": e["player_id"], "club": e["club_id"], "name": e["name"]} for e in events],
                    decisions=decisions, crowd=crowd, clips=clips, notes=notes, mine=mine,

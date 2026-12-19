@@ -12,6 +12,7 @@
 <body class="remote">
 <div class="app" id="app"></div>
 <script type="application/json" id="cfg">{{ {"fid": fid} | tojson }}</script>
+<script src="{{ url_for('static', filename='js/tl3d.js') }}"></script>
 <script src="{{ url_for('static', filename='js/remote.js') }}"></script>
 </body>
 </html>

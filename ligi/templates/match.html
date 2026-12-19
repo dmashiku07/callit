@@ -49,8 +49,10 @@
     <div><b id="hg-left">--:--</b><small>left on the clock</small><em id="hg-played"></em></div>
   </div>
   <div class="clockbar" id="clockbar"></div>
-  <div class="clock-legend"><span><i style="background:#f2711c"></i>Goal</span><span><i style="background:#facc15"></i>Yellow</span><span><i style="background:#e11d48"></i>Red</span><span><i style="background:#13233a"></i>Referee call</span><span><i style="background:#7c3aed"></i>Crowd note</span></div>
+  <div class="cb-ctl" id="cbctl"></div>
+  <div class="clock-legend" id="cblegend"></div>
 </section>
+<div class="cb-pop mi hidden" id="cbpop"></div>
 <nav class="mc-dock mi" aria-label="Match tools">
   <button data-dock="cam"><svg class="ic"><use href="#i-cam"/></svg><span>Camera</span></button>
   <button data-dock="call"><svg class="ic"><use href="#i-whistle"/></svg><span>Call it</span></button>
@@ -60,6 +62,7 @@
 </nav>
 <div class="toast mi hidden" id="toast"></div>
 <script type="application/json" id="cfg">{{ {"fid": fid} | tojson }}</script>
+<script src="{{ url_for('static', filename='js/tl3d.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/match.js') }}"></script>
 </body>
 </html>

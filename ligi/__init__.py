@@ -29,11 +29,13 @@ def create_app():
     from .api import bp as api_bp
     from .venue_models import bp as models_bp
     from .calls import bp as calls_bp
+    from .feed import bp as feed_bp
     app.register_blueprint(auth_bp)
     app.register_blueprint(models_bp)
     app.register_blueprint(views_bp)
     app.register_blueprint(api_bp, url_prefix="/api")
     app.register_blueprint(calls_bp, url_prefix="/api")
+    app.register_blueprint(feed_bp, url_prefix="/api")
 
     with app.app_context():
         db.init_db()

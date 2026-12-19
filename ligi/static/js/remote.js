@@ -50,9 +50,14 @@ const MATCH = {on: false, yt: '', k1: 0, k2: 0, lead: 10};
 const ytAt = t => Math.max(0, (t < 2700 ? MATCH.k1 + t : MATCH.k2 + (t - 2700)) - MATCH.lead);
 const ytURL = t => `https://www.youtube.com/watch?v=${MATCH.yt}&t=${ytAt(t)}s`;
 const hms = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const MATCHK = {goal: e => e.type === 'goal', yellow: e => e.type === 'yellow', red: e => e.type === 'red', foul: e => e.type === 'yellow' || e.type === 'red',
+  penalty: e => (e.type === 'var' && /penalty/i.test(e.d)) || (e.type === 'goal' && e.d === 'Penalty'), offside: e => e.type === 'var' && /offside/i.test(e.d)};
+const officialFor = x => { let best = null; if (MATCHK[x.call]) OFFICIAL.forEach(e => { const dd = Math.abs(e.t - x.t); if (MATCHK[x.call](e) && dd <= 120 && (!best || dd < best.dd)) best = {e, dd}; }); return best && best.e; };
+const evClock = e => e.x ? `${e.m}+${e.x}'` : `${e.m}'`;
+const TMAX = () => Math.max(90, Math.ceil(Math.max(NOW, ...OFFICIAL.map(e => e.t)) / 60));
 function playInfo(key) {
-  if (key[0] === 'o') { const e = OFFICIAL[+key.slice(1)]; return {t: e.m * 60 + e.s, pid: e.pid, kind: e.type, title: {goal: 'Goal', yellow: 'Yellow card', red: 'Red card', sub: 'Substitution'}[e.type]}; }
-  const x = POSTS.find(z => String(z.id) === key.slice(1)); return {t: x.t, pid: x.pid, kind: x.call, title: callLabel(x.call) + ' · fan call', text: x.text, who: x.who};
+  if (key[0] === 'o') { const e = OFFICIAL[+key.slice(1)]; return {t: e.t, pid: e.pid, kind: e.type, ev: e, title: TL3D.LABEL(e.type, e.d)}; }
+  const x = POSTS.find(z => String(z.id) === key.slice(1)); return {t: x.t, pid: x.pid, kind: x.call, fc: x, title: callLabel(x.call) + ' · fan call', text: x.text, who: x.who};
 }
 let ACT = Array(91).fill(0), PEAK = 3;   // calls per minute, and the count that makes a minute a peak
 const AV = ['#0ea5e9', '#8b5cf6', '#14a874', '#e11d48', '#f59e0b', '#13233a', '#ec4899'];
@@ -80,8 +85,11 @@ function apply(d) {
   [f.home, f.away].forEach(k => CLUBS[k] = {name: esc(d.clubs[k].name), short: esc(d.clubs[k].short), color: hex(d.clubs[k].color)});
   PL.length = 0; d.players.forEach(p => PL.push({id: String(p.id), club: p.club, no: p.no, name: esc(p.name), pos: esc(p.pos), bench: !!p.bench, ...place(p, p.club === f.home ? 'home' : 'away')}));
   OFFICIAL.length = 0; Object.keys(CARDS).forEach(k => delete CARDS[k]);
-  d.events.filter(e => e.player_id != null && P(e.player_id)).forEach(e => { OFFICIAL.push({m: e.minute, s: 0, type: e.type, pid: String(e.player_id)});
-    if (e.type === 'red') CARDS[e.player_id] = 'red'; else if (e.type === 'yellow' && !CARDS[e.player_id]) CARDS[e.player_id] = 'yellow'; });
+  const src = d.tl && d.tl.length ? d.tl : d.events.map(e => ({minute: e.minute, extra: 0, kind: e.type, detail: '', club: (P(e.player_id) || {}).club, player_id: e.player_id, player: '', assist: '', off: ''}));
+  src.forEach(e => { const p = e.player_id != null ? P(e.player_id) : null, club = e.club || (p && p.club) || f.home;
+    OFFICIAL.push({i: OFFICIAL.length, m: e.minute, x: e.extra || 0, s: 0, t: (e.minute + (e.extra || 0)) * 60, type: e.kind, d: e.detail, pid: p ? p.id : null, name: p ? p.name : esc(e.player), assist: esc(e.assist), off: esc(e.off), club,
+      cr: e.detail === 'Own goal' ? (club === f.home ? f.away : f.home) : club});
+    if (p && e.kind === 'red') CARDS[p.id] = 'red'; else if (p && e.kind === 'yellow' && !CARDS[p.id]) CARDS[p.id] = 'yellow'; });
   const ini = n => esc(n.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase());
   const mapCall = c => { const n = c.agree + c.disagree;
     return {id: c.id, who: esc(c.who), ini: ini(c.who), t: c.t, pid: String(c.pid), call: c.call, text: esc(c.text), live: c.live, likes: c.likes, agree: n ? Math.round(c.agree / n * 100) : 50, votes: n, mine: c.mine,
@@ -158,7 +166,7 @@ function postHTML(x, hot, S, mode = 'feed') {
 }
 function trackHTML(head) {
   return `<div class="track" data-track><i class="rail"></i><i class="played" style="width:${NOW / 5400 * 100}%"></i><i class="ht" style="left:50%"></i>
-    ${OFFICIAL.filter(e => e.type !== 'sub').map(e => e.type === 'goal' ? `<i class="ev goal" style="left:${(e.m * 60 + e.s) / 5400 * 100}%">⚽</i>` : `<i class="ev" style="left:${(e.m * 60 + e.s) / 5400 * 100}%;background:${e.type === 'red' ? '#e11d48' : '#facc15'}"></i>`).join('')}
+    ${OFFICIAL.filter(e => ['goal', 'yellow', 'red'].includes(e.type)).map(e => e.type === 'goal' ? `<i class="ev goal" style="left:${Math.min(100, e.t / 5400 * 100)}%">⚽</i>` : `<i class="ev" style="left:${Math.min(100, e.t / 5400 * 100)}%;background:${e.type === 'red' ? '#e11d48' : '#facc15'}"></i>`).join('')}
     <i class="head" data-t="${fmt(head)}" style="left:${head / 5400 * 100}%"></i></div>`;
 }
 function feedHTML(S) {
@@ -171,51 +179,82 @@ function feedHTML(S) {
     <div class="chips">${tabs.map(([k, l]) => `<button class="chip ${S.filter === k ? 'on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>
     ${posts.map(x => postHTML(x, x.id === S.hot, S, mode)).join('')}<p style="text-align:center;color:var(--mut);font-size:11px;margin:4px 0 0">${posts.length && mode !== 'feed' ? '' : empty}</p>`;
 }
+function clusterHTML(S) {
+  const items = S.cluster.map(k => ({k, pl: playInfo(k)})).sort((a, b) => a.pl.t - b.pl.t);
+  return `<div class="grab"></div><div class="who"><span class="av3">${TL3D.icon('cluster', '', items.length)}</span><div><b>${items.length} events close together</b><small>${fmt(items[0].pl.t)} to ${fmt(items[items.length - 1].pl.t)}</small></div><button class="x" data-close>✕</button></div>
+    <div class="cl-list">${items.map(({k, pl}) => { const p = pl.pid ? P(pl.pid) : null;
+      return `<button class="cl-row" data-evrow="${k}"><span class="cl-ic">${pl.ev ? TL3D.icon(pl.ev.type, pl.ev.d) : `<span class="cl-n" style="background:${CLUBS[p.club].color}">${p.no}</span>`}</span><span class="cl-t"><b>${pl.title}</b><small>${pl.ev ? (pl.ev.name || '') : `${pl.who} · #${p.no} ${p.name}`}</small></span><em>${pl.ev ? evClock(pl.ev) : fmt(pl.t)}</em></button>`; }).join('')}</div>
+    <button class="btn-or" style="width:100%" data-clzoom="${items[0].pl.t},${items[items.length - 1].pl.t}">Zoom in on these</button>`;
+}
 function playHTML(S) {
+  if (S.cluster) return clusterHTML(S);
   const pl = S.play; if (!pl) return '';
-  const p = P(pl.pid), c = CLUBS[p.club], m = Math.floor(pl.t / 60);
+  const e = pl.ev, p = pl.pid ? P(pl.pid) : null, c = CLUBS[(p && p.club) || (e && e.club) || FX.home], m = Math.floor(pl.t / 60);
   const near = POSTS.filter(x => !x.ad && Math.abs(x.t - pl.t) <= 90).sort((a, b) => b.likes - a.likes);
   const tally = near.reduce((o, x) => (o[x.call] = (o[x.call] || 0) + x.likes, o), {});
   const watch = MATCH.on
-    ? `<a class="yt" href="${ytURL(pl.t)}" target="_blank" rel="noopener"><span class="ytp"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><div><b>Watch this play</b><small>Opens YouTube at ${hms(ytAt(pl.t))}, starting ${MATCH.lead}s before the ${fmt(pl.t)} moment</small></div><span class="go">↗</span></a><div class="yturl">${ytURL(pl.t).replace('https://www.', '')}</div>`
+    ? `<a class="yt" href="${ytURL(pl.t)}" target="_blank" rel="noopener"><span class="ytp"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><div><b>Watch this play</b><small>Opens YouTube at ${hms(ytAt(pl.t))}, starting ${MATCH.lead}s before the ${e ? evClock(e) : fmt(pl.t)} moment</small></div><span class="go">↗</span></a><div class="yturl">${ytURL(pl.t).replace('https://www.', '')}</div>`
     : `<div class="yt off"><div><b>No video for this match</b><small>Replays are linked after full time, when a match video is available.</small></div></div>`;
-  return `<div class="grab"></div><div class="who"><span class="av" style="background:${c.color}">${p.no}</span><div><b>${pl.title} · #${p.no} ${p.name}</b><small>${c.name} · ${fmt(pl.t)} · ${m}'</small></div><button class="x" data-close>✕</button></div>
-    ${pl.text ? `<div class="mini" style="border:0;padding:0"><b>${pl.who}</b> · ${pl.text}</div>` : ''}
-    ${watch}
+  const nm = e ? e.name : p ? p.name : '';
+  const info = e ? `${e.type === 'sub' ? `<div class="mini" style="border:0;padding:0"><b>On</b> ${e.name} · <b>Off</b> ${e.off}</div>` : `${e.assist ? `<div class="mini" style="border:0;padding:0"><b>Assist</b> · ${e.assist}</div>` : ''}${e.d && e.type !== 'var' && !/^(Normal goal|Yellow card|Red card)$/.test(e.d) ? `<div class="mini" style="border:0;padding:0">${e.d}${e.d === 'Own goal' ? '. Counts for ' + CLUBS[e.cr].name : ''}</div>` : ''}`}` : '';
+  const fans = e ? POSTS.filter(x => officialFor(x) === e) : [];
+  const ofc = pl.fc ? officialFor(pl.fc) : null;
+  const verdict = e ? (fans.length ? `<div class="vrd ok">✓ ${fans.length} fan call${fans.length > 1 ? 's' : ''} matched this${(() => { const l = Math.max(...fans.map(x => e.t - x.t)); return l > 0 ? `. First one ${l}s before the record` : ''; })()}</div>` : `<div class="vrd ob">No fan calls near this moment</div>`)
+    : ofc ? `<div class="vrd ok">✓ Confirmed by the official record</div><div class="mini" style="border:0;padding:0">${TL3D.LABEL(ofc.type, ofc.d)} · ${evClock(ofc)}. Fans called it ${Math.abs(ofc.t - pl.t)}s ${ofc.t >= pl.t ? 'before' : 'after'} the record.</div>`
+    : MATCHK[pl.kind] ? `<div class="vrd ng">✕ Not given. No matching official event</div>` : `<div class="vrd ob">Fan observation. The match record has no event for this</div>`;
+  return `<div class="grab"></div><div class="who">${e ? `<span class="av3">${TL3D.icon(e.type, e.d)}</span>` : `<span class="av" style="background:${c.color}">${p.no}</span>`}<div><b>${pl.title}${nm ? ' · ' + (p && e ? '#' + p.no + ' ' : '') + nm : ''}</b><small>${c.name} · ${e ? evClock(e) : fmt(pl.t)}</small></div><button class="x" data-close>✕</button></div>
+    ${pl.text ? `<div class="mini" style="border:0;padding:0"><b>${pl.who}</b> · ${pl.text}</div>` : ''}${info}
+    ${watch}${verdict}
     ${Object.keys(tally).length ? `<div class="crowd">${Object.entries(tally).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `<span>${callLabel(k)} · ${nf(n)}</span>`).join('')}</div>` : ''}
     ${near.length ? `<button class="btn-or" style="width:100%" data-to-feed="${pl.t}">See what fans said in the feed</button>` : ''}`;
 }
-function tlHTML(S, part = 'all') {
-  const [a, b] = S.zoom, span = b - a, X = m => ((m - a) / span * 100);
-  const inR = m => m >= a && m <= b, cur = S.tlT / 60;
-  const lane = (label, inner) => `<div class="lane"><span class="lane-l">${label}</span>${inner}</div>`;
-  const offi = OFFICIAL.filter(e => inR(e.m + e.s / 60)).map(e => `<span class="mk ${e.type === 'goal' ? 'goal' : e.type === 'sub' ? 'sub' : 'card'}" data-ev="o${OFFICIAL.indexOf(e)}" data-tm="${e.m * 60 + e.s}" style="left:${X(e.m + e.s / 60)}%;${e.type === 'yellow' ? 'background:#facc15' : e.type === 'red' ? 'background:#e11d48' : ''}">${e.type === 'goal' ? '⚽' : e.type === 'sub' ? '⇄' : ''}</span>`).join('');
+function zoomChipsHTML(S) {
+  return `<div class="chips zc" data-zchips><button class="chip zb2" data-zoomby="1.6" aria-label="Zoom out" title="Zoom out">−</button><button class="chip zb2" data-zoomby="0.6" aria-label="Zoom in" title="Zoom in">+</button>${TL3D.presets(NOW / 60, TMAX()).map(([k, l, z]) => `<button class="chip ${S.zk === k ? 'on' : ''}" data-zoom="${k}" data-z="${z.join(',')}">${l}</button>`).join('')}</div>`;
+}
+function tlPanel(S) {
+  const pre = TL3D.presets(NOW / 60, TMAX()).find(q => q[0] === S.zk); if (pre) S.zoom = pre[2];   // presets follow the data (stoppage time, live minute)
+  const [a, b] = S.zoom, span = b - a, X = m => ((m - a) / span * 100), inR = m => m >= a - .001 && m <= b + .001, cur = S.tlT / 60;
+  const lane = (label, key, inner) => `<div class="lane" ${key ? `data-lane="${key}"` : ''}><span class="lane-l">${label}</span>${inner}</div>`;
+  const offi = OFFICIAL.filter(e => inR(e.t / 60)).map(e => `<span class="mk off" data-ev="o${e.i}" data-tm="${e.t}" style="left:${X(e.t / 60)}%" title="${TL3D.LABEL(e.type, e.d)} ${evClock(e)}">${TL3D.icon(e.type, e.d)}</span>`).join('');
   const mins = []; for (let m = Math.ceil(a); m < b; m++) mins.push(m);
   const max = Math.max(1, ...ACT);
-  const bars = `<div class="bars">${mins.map(m => `<i data-tm="${m * 60 + 30}" class="${Math.floor(cur) === m ? 'sel' : ACT[m] >= PEAK ? 'pk' : ''}" style="height:${ACT[m] / max * 100}%" title="${m}' · ${ACT[m]} calls"></i>`).join('')}</div>`;
-  const club = k => OFFICIAL.filter(e => P(e.pid).club === k && inR(e.m + e.s / 60) && e.type === 'goal').map(e => `<span class="mk num" data-ev="o${OFFICIAL.indexOf(e)}" data-tm="${e.m * 60 + e.s}" style="left:${X(e.m + e.s / 60)}%;background:${CLUBS[k].color}">${P(e.pid).no}</span>`).join('')
+  const bars = `<div class="bars">${mins.map(m => `<i data-tm="${m * 60 + 30}" class="${Math.floor(cur) === m ? 'sel' : (ACT[m] || 0) >= PEAK ? 'pk' : ''}" style="height:${(ACT[m] || 0) / max * 100}%" title="${m}' · ${ACT[m] || 0} calls"></i>`).join('')}</div>`;
+  const club = k => OFFICIAL.filter(e => e.type === 'goal' && e.cr === k && inR(e.t / 60)).map(e => `<span class="mk num" data-ev="o${e.i}" data-tm="${e.t}" style="left:${X(e.t / 60)}%;background:${CLUBS[k].color}">${e.pid ? P(e.pid).no : ''}</span>`).join('')
     + POSTS.filter(x => !x.ad && P(x.pid).club === k && inR(x.t / 60) && x.call !== 'goal').map(x => `<span class="mk num" data-ev="p${x.id}" data-tm="${x.t}" style="left:${X(x.t / 60)}%;background:${CLUBS[k].color};opacity:.75;width:16px;height:16px;font-size:8px">${P(x.pid).no}</span>`).join('');
-  const ticks = []; const step = span > 45 ? 15 : span > 20 ? 5 : 1; for (let m = Math.ceil(a / step) * step; m <= b; m += step) ticks.push(`<span style="left:${X(m)}%">${m}'</span>`);
+  const step = span > 45 ? 15 : span > 20 ? 5 : span > 8 ? 1 : span > 3 ? .5 : span > 1.2 ? .25 : 1 / 6, ticks = [];
+  for (let n = Math.ceil(a / step - 1e-6); n * step <= b + 1e-6; n++) { const m = n * step; ticks.push(`<span style="left:${X(m)}%">${Number.isInteger(m) ? m + "'" : fmt(Math.round(m * 60))}</span>`); }
+  return `<div class="tl3d"><div class="tlpanel"><div class="lanes" data-lanes>
+      ${lane('Official', 'off', offi)}${lane('Fan calls', '', bars)}${lane(CLUBS[FX.home].short, 'h', club(FX.home))}${lane(CLUBS[FX.away].short, 'a', club(FX.away))}
+      ${inR(cur) ? `<i class="cursor" data-t="${fmt(S.tlT)}" style="left:${X(cur)}%"></i>` : ''}${inR(NOW / 60) && FX.st === 'live' ? `<i class="nowline" style="left:${X(NOW / 60)}%"></i>` : ''}
+    </div><div class="ticks">${ticks.join('')}</div>
+    <input type="range" class="scrub" min="${Math.round(a * 60)}" max="${Math.round(b * 60)}" step="${span < 3 ? 1 : 5}" value="${Math.min(b * 60, Math.max(a * 60, S.tlT))}" data-scrub>
+    <div class="navrow"><button class="chip" data-step="-60">‹ 1'</button><button class="chip" data-prev>‹ Event</button><button class="chip" data-next>Event ›</button><button class="chip" data-step="60">1' ›</button><span class="zr">${fmt(Math.round(a * 60))}–${fmt(Math.round(b * 60))}</span><button class="chip" data-now style="margin-left:auto;color:var(--or)">Live</button></div>
+    </div></div>`;
+}
+function clusterAll(root, S) {   /* events closer than a thumb-width at this zoom collapse into one numbered marker; zooming in pulls them apart */
+  const [a, b] = S.zoom;
+  root.querySelectorAll('.lane[data-lane]').forEach(lane => {
+    const w = lane.getBoundingClientRect().width; if (!w) return;
+    TL3D.cluster([...lane.querySelectorAll('.mk[data-tm]')].map(el => ({el, t: +el.dataset.tm / 60})), w, a, b, 26).filter(g => g.length > 1).forEach(g => {
+      g.forEach(x => x.el.style.display = 'none'); const t = g.reduce((n, x) => n + x.t, 0) / g.length;
+      lane.insertAdjacentHTML('beforeend', `<span class="mk cl" data-cl="${g.map(x => x.el.dataset.ev).join(',')}" data-tm="${Math.round(t * 60)}" style="left:${(t - a) / (b - a) * 100}%" title="${g.length} events close together">${TL3D.icon('cluster', '', g.length)}</span>`); });
+  });
+}
+function tlHTML(S, part = 'all') {
+  const cur = S.tlT / 60, m = Math.floor(cur);
   const near = POSTS.filter(x => !x.ad && Math.abs(x.t - S.tlT) <= 90).sort((p, q) => q.likes - p.likes);
-  const off = OFFICIAL.find(e => Math.abs(e.m * 60 + e.s - S.tlT) <= 60);
-  const m = Math.floor(cur), tally = near.reduce((o, x) => (o[x.call] = (o[x.call] || 0) + x.likes, o), {});
+  const off = OFFICIAL.find(e => Math.abs(e.t - S.tlT) <= 60);
+  const tally = near.reduce((o, x) => (o[x.call] = (o[x.call] || 0) + x.likes, o), {});
   const top = Object.entries(tally).sort((p, q) => q[1] - p[1]);
   const hdr = `<div class="hdr"><h2>Match timeline</h2>${FX.st === 'live' ? `<span class="live">LIVE ${fmt(NOW)}</span>` : FX.st === 'ft' ? '<span class="live off">FULL TIME</span>' : ''}</div>`;
-  const zoomChips = `<div class="chips">${[['full', 'Full match', [0, 90]], ['h1', '1st half', [0, 45]], ['h2', '2nd half', [45, 90]], ['last', "Last 10'", [Math.max(0, NOW / 60 - 10), Math.max(NOW / 60, 10)]]].map(([k, l, z]) => `<button class="chip ${S.zk === k ? 'on' : ''}" data-zoom="${k}" data-z="${z.join(',')}">${l}</button>`).join('')}</div>`;
-  const panel = `<div class="tl3d"><div class="tlpanel"><div class="lanes" data-lanes>
-      ${lane('Official', offi)}${lane('Fan calls', bars)}${lane(CLUBS[FX.home].short, club(FX.home))}${lane(CLUBS[FX.away].short, club(FX.away))}
-      ${inR(cur) ? `<i class="cursor" data-t="${fmt(S.tlT)}" style="left:${X(cur)}%"></i>` : ''}${inR(NOW / 60) ? `<i class="nowline" style="left:${X(NOW / 60)}%"></i>` : ''}
-    </div><div class="ticks">${ticks.join('')}</div>
-    <input type="range" class="scrub" min="${a * 60}" max="${b * 60}" step="5" value="${Math.min(b * 60, Math.max(a * 60, S.tlT))}" data-scrub>
-    <div class="navrow"><button class="chip" data-step="-60">‹ 1'</button><button class="chip" data-prev>‹ Event</button><button class="chip" data-next>Event ›</button><button class="chip" data-step="60">1' ›</button><button class="chip" data-now style="margin-left:auto;color:var(--or)">Live</button></div>
-    </div></div>`;
   const detail = `<div class="mo mi"><div class="eyebrow">At ${fmt(S.tlT)} · ${m}'</div>
-      <h3>${off ? (off.type === 'goal' ? 'Goal · ' : off.type === 'sub' ? 'Substitution · ' : (off.type === 'yellow' ? 'Yellow card · ' : 'Red card · ')) + '#' + P(off.pid).no + ' ' + P(off.pid).name : `${nf(ACT[m] || 0)} fan calls this minute`}</h3>
+      <h3>${off ? TL3D.LABEL(off.type, off.d) + (off.name ? ' · ' + (off.pid ? '#' + P(off.pid).no + ' ' : '') + off.name : '') : `${nf(ACT[m] || 0)} fan calls this minute`}</h3>
       ${top.length ? `<div class="split">${top.slice(0, 4).map(([k, n], i) => `<span class="${i === 0 ? 'top' : ''}">${callLabel(k)} · ${nf(n)}</span>`).join('')}</div>` : '<p style="margin:0;color:var(--mut);font-size:12px">No posts near this moment yet. Move along the timeline or tap a marker.</p>'}
       ${near.slice(0, 2).map(x => `<div class="mini"><b>${x.who}</b> · ${fmt(x.t)} · ${callLabel(x.call)} on #${P(x.pid).no}<br>${x.text}</div>`).join('')}
       ${near.length ? `<button class="btn-or" style="margin-top:10px;width:100%" data-to-feed="${near[0].t}">See these posts in the feed</button>` : ''}</div>`;
-  return part === 'strip' ? zoomChips + panel : part === 'detail' ? hdr.replace('Match timeline', 'This moment') + detail : hdr + zoomChips + panel + detail;
+  return part === 'strip' ? zoomChipsHTML(S) + tlPanel(S) : part === 'detail' ? hdr.replace('Match timeline', 'This moment') + detail : hdr + zoomChipsHTML(S) + tlPanel(S) + detail;
 }
+
 function playersHTML(S) {
   const q = (S.q || '').trim().toLowerCase();
   const list = PL.filter(p => p.club === S.pclub && (!q || String(p.no) === q || p.name.toLowerCase().includes(q)));
@@ -248,7 +287,7 @@ function makeApp(root, init, desk = false) {
     root.innerHTML = `<div class="status"><a class="st-b" href="/app" title="All matches">LIGI</a>${vsw('remote')}<span>${callsShort()}</span></div>${mbar()}
       ${live ? `<div class="stage">${pitchHTML(S)}</div>${camsHTML('cams')}${S.sel ? '' : reviewHTML() + `<div class="hint mi"><span class="dot"></span>${FX.open ? 'Tap a player to make a call' : callsNote()}</div>`}` : `<div class="scr" data-scr>${S.tab === 'feed' ? feedHTML(S) : S.tab === 'tl' ? tlHTML(S) : S.tab === 'players' ? playersHTML(S) : playerHTML(S)}</div>`}
       <div class="sheet mi ${live && S.sel ? 'on' : ''}">${live ? remoteHTML(S) : ''}</div>
-      <div class="sheet mi ${S.play ? 'on' : ''}">${playHTML(S)}</div>
+      <div class="sheet mi ${S.play || S.cluster ? 'on' : ''}">${playHTML(S)}</div>
       <nav class="nav mi"><button class="nb ${S.tab === 'feed' ? 'on' : ''}" data-tab="feed">${ICON.feed}Feed</button><button class="nb ${S.tab === 'tl' ? 'on' : ''}" data-tab="tl">${ICON.tl}Timeline</button>
         <button class="nb-live ${live ? 'on' : ''}" data-tab="live">${ICON.pitch}<small>LIVE</small></button>
         <button class="nb ${['players', 'player'].includes(S.tab) ? 'on' : ''}" data-tab="players">${ICON.ppl}Players</button><a class="nb" href="/app" title="All matches">${ICON.cal}Matches</a></nav>
@@ -266,7 +305,7 @@ function makeApp(root, init, desk = false) {
       <div class="d-stage">${pitchHTML(S)}</div>${camsHTML('d-cams')}
       ${S.sel ? '' : reviewHTML('d-review') + `<div class="hint mi d-hint"><span class="dot"></span>${FX.open ? 'Click a player to make a call' : callsNote()}</div>`}
       <div class="d-remote mi ${S.sel ? 'on' : ''}">${remoteHTML(S)}</div>
-      <div class="d-remote mi ${S.play ? 'on' : ''}">${playHTML(S)}</div>
+      <div class="d-remote mi ${S.play || S.cluster ? 'on' : ''}">${playHTML(S)}</div>
       <div class="d-tl" data-dtl>${dtlHTML()}</div>
       <aside class="d-right mi"><div class="tabs">${[['feed', 'Feed'], ['tl', 'Moment'], ['players', 'Players'], ['player', 'Player']].map(([k, l]) => `<button class="${S.dtab === k ? 'on' : ''}" data-dtab="${k}">${l}</button>`).join('')}</div>
         <div class="body" data-scr>${S.dtab === 'feed' ? feedHTML(S) : S.dtab === 'tl' ? tlHTML(S, 'detail') : S.dtab === 'players' ? playersHTML(S) : playerHTML(S)}</div></aside>
@@ -277,7 +316,20 @@ function makeApp(root, init, desk = false) {
     return tlHTML(S, 'strip').replace('class="tlpanel"', 'class="tlpanel" style="transform:rotateX(18deg);padding:10px 14px 8px"').replace('<div class="chips">', '<div class="chips" style="padding:0 0 6px">');
   }
   const render = () => desk ? renderDesk() : renderMobile();
+  let tlRaf = 0, drag = null; const pin = new Map();
+  const refreshTL = () => { cancelAnimationFrame(tlRaf); tlRaf = requestAnimationFrame(() => { const el = $('.tl3d', root); if (!el) return render(); el.outerHTML = tlPanel(S); const z = $('[data-zchips]', root); if (z) z.outerHTML = zoomChipsHTML(S); clusterAll(root, S); }); };
+  root.addEventListener('pointerdown', e => { const el = e.target.closest('[data-lanes]'); if (!el || e.target.closest('.mk')) return; pin.set(e.pointerId, e.clientX); drag = {x: e.clientX, z: S.zoom.slice(), w: el.getBoundingClientRect().width, moved: false, d0: 0}; });
+  root.addEventListener('pointermove', e => { if (!drag || !pin.has(e.pointerId)) return; pin.set(e.pointerId, e.clientX);
+    if (pin.size === 2) { const [x1, x2] = [...pin.values()], d = Math.abs(x1 - x2); if (!drag.d0) drag.d0 = d; if (drag.d0 > 20 && d > 20) { const sp = drag.z[1] - drag.z[0], c = (drag.z[0] + drag.z[1]) / 2, ns = sp * drag.d0 / d; S.zoom = TL3D.clamp([c - ns / 2, c + ns / 2], TMAX()); S.zk = 'custom'; drag.moved = true; refreshTL(); } return; }
+    const dx = e.clientX - drag.x; if (Math.abs(dx) > 6) drag.moved = true;
+    if (drag.moved) { const sp = drag.z[1] - drag.z[0], dm = -dx / drag.w * sp; S.zoom = TL3D.clamp([drag.z[0] + dm, drag.z[1] + dm], TMAX()); S.zk = 'custom'; refreshTL(); } });
+  const endDrag = e => { pin.delete(e.pointerId); if (drag && !pin.size) { if (drag.moved) S._noClick = Date.now(); drag = null; } };
+  root.addEventListener('pointerup', endDrag); root.addEventListener('pointercancel', endDrag);
+  root.addEventListener('wheel', e => { const el = e.target.closest('[data-lanes]'); if (!el) return; e.preventDefault(); const r = el.getBoundingClientRect(), [a, b] = S.zoom, c = a + (e.clientX - r.left) / r.width * (b - a);
+    S.zoom = TL3D.zoomBy(S.zoom, e.deltaY > 0 ? 1.25 : .8, c, TMAX()); S.zk = 'custom'; refreshTL(); }, {passive: false});
+  root.addEventListener('keydown', e => { if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.target.matches('input,textarea,select')) { const b = $(e.key === 'ArrowRight' ? '[data-next]' : '[data-prev]', root); if (b) { e.preventDefault(); b.click(); } } });
   function after() {
+    clusterAll(root, S);
     setCam(root, S.cam);
     if (S.sel) $(`.tok[data-pid="${S.sel}"]`, root)?.classList.add('sel');
     const scr = $('[data-scr]', root);
@@ -294,17 +346,21 @@ function makeApp(root, init, desk = false) {
   }
   root.addEventListener('click', e => {
     const t = e.target, q = s => t.closest(s);
+    if (q('[data-cl]')) { const el = q('[data-cl]'); S.cluster = el.dataset.cl.split(','); S.play = null; S.sel = null; S.tlT = Math.round(+el.dataset.tm); return render(); }
+    if (q('[data-evrow]')) { S.cluster = null; S.play = playInfo(q('[data-evrow]').dataset.evrow); S.tlT = S.play.t; return render(); }
+    if (q('[data-clzoom]')) { const [t0, t1] = q('[data-clzoom]').dataset.clzoom.split(',').map(Number), mid = (t0 + t1) / 120, half = Math.max(.3, (t1 - t0) / 120 * 1.5 + .15); S.zoom = TL3D.clamp([mid - half, mid + half], TMAX()); S.zk = 'custom'; S.cluster = null; S.tlT = Math.round((t0 + t1) / 2); return render(); }
+    if (q('[data-zoomby]')) { const [a0, b0] = S.zoom, c = S.tlT / 60 >= a0 && S.tlT / 60 <= b0 ? S.tlT / 60 : (a0 + b0) / 2; S.zoom = TL3D.zoomBy(S.zoom, +q('[data-zoomby]').dataset.zoomby, c, TMAX()); S.zk = 'custom'; return refreshTL(); }
     if (q('.mk[data-ev]')) { const pl = playInfo(q('.mk[data-ev]').dataset.ev); S.play = pl; S.sel = null; S.tlT = pl.t; S.hot = S.hot; return render(); }
     if (q('[data-play]')) { S.play = playInfo(q('[data-play]').dataset.play); S.sel = null; return render(); }
     if (q('[data-logout]')) { const f = document.createElement('form'); f.method = 'post'; f.action = '/logout'; f.innerHTML = `<input name="csrf" value="${CSRF}">`; document.body.appendChild(f); return f.submit(); }
     if (q('[data-drawer]')) { S.drawer = !S.drawer; return render(); }
     if (q('button.di') && S.drawer) { S.drawer = false; S.tab = 'live'; return render(); }
-    if (q('[data-tab]')) { S.play = null; S.tab = q('[data-tab]').dataset.tab; if (desk && S.tab === 'live') S.sel = null; S.drawer = false; return render(); }
+    if (q('[data-tab]')) { S.play = S.cluster = null; S.tab = q('[data-tab]').dataset.tab; if (desk && S.tab === 'live') S.sel = null; S.drawer = false; return render(); }
     if (q('[data-dtab]')) { S.dtab = q('[data-dtab]').dataset.dtab; return render(); }
     if (q('.tok') && !FX.open) return toast('Calls are closed for this match. You can still read, vote and watch the video.');
-    if (q('.tok')) { S.play = null; S.sel = q('.tok').dataset.pid; S.call = null; S.why = ''; if (S.cam === 'tactical') {} return render(); }
+    if (q('.tok')) { S.play = S.cluster = null; S.sel = q('.tok').dataset.pid; S.call = null; S.why = ''; if (S.cam === 'tactical') {} return render(); }
     if (q('[data-cam]')) { S.cam = q('[data-cam]').dataset.cam; return setCam(root, S.cam); }
-    if (q('[data-close]')) { S.play = null; S.sel = null; S.call = null; return render(); }
+    if (q('[data-close]')) { S.play = S.cluster = null; S.sel = null; S.call = null; return render(); }
     if (q('[data-call]')) { S.call = q('[data-call]').dataset.call; S.why = $('[data-why]', root)?.value || ''; return render(); }
     if (q('[data-post]')) {
       const why = $('[data-why]', root).value.trim(), pid = S.sel, call = S.call;
@@ -319,15 +375,16 @@ function makeApp(root, init, desk = false) {
     if (q('[data-hideme]')) { const b = q('[data-hideme]'), on = b.dataset.on === '1'; return act(async () => { await api(`/api/calls/${b.dataset.hideme}/hide-me`, {on}); await refresh(); keepScroll(); render(); toast(on ? 'Hidden. Find it under Hidden.' : 'Back in your feed'); }); }
     if (q('[data-remove]') || q('[data-restore]')) { const b = q('[data-remove]') || q('[data-restore]'), rm = !!b.dataset.remove; return act(async () => { await api(`/api/calls/${b.dataset.remove || b.dataset.restore}/${rm ? 'hide' : 'restore'}`, {}); await refresh(); keepScroll(); render(); toast(rm ? 'Removed for everyone. Admins find it under Removed.' : 'Restored'); }); }
     if (q('[data-filter]')) { S.filter = q('[data-filter]').dataset.filter; return render(); }
-    if (q('[data-jump]')) { S.play = null; S.tlT = +q('[data-jump]').dataset.jump; S.zk = 'full'; S.zoom = [0, 90]; if (desk) S.dtab = 'tl'; else S.tab = 'tl'; return render(); }
-    if (q('[data-to-feed]')) { S.play = null; S.feedT = +q('[data-to-feed]').dataset.toFeed; const p = POSTS.filter(x => !x.ad).sort((a, b) => Math.abs(a.t - S.feedT) - Math.abs(b.t - S.feedT))[0]; if (p) S.hot = p.id; S.filter = 'all'; if (desk) S.dtab = 'feed'; else S.tab = 'feed'; return render(); }
+    if (q('[data-jump]')) { S.play = S.cluster = null; S.tlT = +q('[data-jump]').dataset.jump; S.zk = 'full'; S.zoom = [0, 90]; if (desk) S.dtab = 'tl'; else S.tab = 'tl'; return render(); }
+    if (q('[data-to-feed]')) { S.play = S.cluster = null; S.feedT = +q('[data-to-feed]').dataset.toFeed; const p = POSTS.filter(x => !x.ad).sort((a, b) => Math.abs(a.t - S.feedT) - Math.abs(b.t - S.feedT))[0]; if (p) S.hot = p.id; S.filter = 'all'; if (desk) S.dtab = 'feed'; else S.tab = 'feed'; return render(); }
     if (q('[data-zoom]')) { const b = q('[data-zoom]'); S.zk = b.dataset.zoom; S.zoom = b.dataset.z.split(',').map(Number); if (S.tlT / 60 < S.zoom[0] || S.tlT / 60 > S.zoom[1]) S.tlT = Math.round((S.zoom[0] + S.zoom[1]) / 2 * 60); return render(); }
     if (q('[data-tm]')) { S.tlT = +q('[data-tm]').dataset.tm; if (desk) S.dtab = 'tl'; return render(); }
-    if (q('[data-lanes]') || q('[data-track]')) { const el = q('[data-lanes]') || q('[data-track]'), r = el.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+    if ((q('[data-lanes]') && Date.now() - (S._noClick || 0) < 300)) return;
+       if (q('[data-lanes]') || q('[data-track]')) { const el = q('[data-lanes]') || q('[data-track]'), r = el.getBoundingClientRect(), f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
       if (q('[data-track]')) { S.tlT = Math.round(f * 5400); if (desk) S.dtab = 'tl'; else S.tab = 'tl'; } else S.tlT = Math.round((S.zoom[0] + f * (S.zoom[1] - S.zoom[0])) * 60); return render(); }
     if (q('[data-step]')) { S.tlT = Math.max(0, Math.min(NOW, S.tlT + +q('[data-step]').dataset.step)); return render(); }
-    if (q('[data-prev]') || q('[data-next]')) { const ts = [...OFFICIAL.map(e => e.m * 60 + e.s), ...POSTS.filter(x => !x.ad).map(x => x.t)].sort((a, b) => a - b);
-      S.tlT = q('[data-next]') ? (ts.find(x => x > S.tlT + 1) ?? S.tlT) : ([...ts].reverse().find(x => x < S.tlT - 1) ?? S.tlT); if (S.tlT / 60 < S.zoom[0] || S.tlT / 60 > S.zoom[1]) { S.zk = 'full'; S.zoom = [0, 90]; } return render(); }
+    if (q('[data-prev]') || q('[data-next]')) { const ts = [...OFFICIAL.map(e => e.t), ...POSTS.filter(x => !x.ad).map(x => x.t)].sort((a, b) => a - b);
+      S.tlT = q('[data-next]') ? (ts.find(x => x > S.tlT + 1) ?? S.tlT) : ([...ts].reverse().find(x => x < S.tlT - 1) ?? S.tlT); if (S.tlT / 60 < S.zoom[0] || S.tlT / 60 > S.zoom[1]) { const sp = S.zoom[1] - S.zoom[0], c = S.tlT / 60; S.zoom = TL3D.clamp([c - sp / 2, c + sp / 2], TMAX()); S.zk = 'custom'; } return render(); }
     if (q('[data-now]')) { S.tlT = Math.floor(NOW / 60) * 60 + 30; return render(); }
     if (q('[data-pclub]')) { S.pclub = q('[data-pclub]').dataset.pclub; return render(); }
     if (q('[data-open-player]')) { S.player = q('[data-open-player]').dataset.openPlayer; if (desk) S.dtab = 'player'; else { S.tab = 'player'; S.sel = null; } return render(); }
@@ -353,7 +410,7 @@ let app = null, DESK = false;
 function mount() {
   const prev = app && app.S, fresh = $('#app').cloneNode(false); $('#app').replaceWith(fresh);   // a fresh element drops the old listeners
   DESK = WIDE.matches; fresh.classList.toggle('desk', DESK); fit();
-  const first = OFFICIAL[0] ? OFFICIAL[0].m * 60 + OFFICIAL[0].s : 0, t = FX.st === 'live' ? NOW : first;
+  const first = OFFICIAL[0] ? OFFICIAL[0].t : 0, t = FX.st === 'live' ? NOW : first;
   app = makeApp(fresh, Object.assign({tab: FX.st === 'live' ? 'live' : 'feed', tlT: t, feedT: t, pclub: FX.home, player: PL[0] ? PL[0].id : ''}, prev || {}), DESK);
 }
 function fit() {   // desktop = the preview's 1344x784 design, scaled to the window and stretched to fill it

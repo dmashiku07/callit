@@ -224,4 +224,22 @@ CREATE TABLE IF NOT EXISTS call_hides (
     PRIMARY KEY (call_id, user_id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_comments_call ON call_comments(call_id)
+CREATE INDEX IF NOT EXISTS ix_comments_call ON call_comments(call_id);
+
+CREATE TABLE IF NOT EXISTS timeline_events (
+    id SERIAL PRIMARY KEY,
+    fixture_id INTEGER NOT NULL,
+    minute INTEGER NOT NULL,
+    extra INTEGER DEFAULT 0,
+    kind TEXT NOT NULL,
+    detail TEXT,
+    club TEXT,
+    player_id INTEGER,
+    player_name TEXT,
+    assist_name TEXT,
+    off_name TEXT,
+    source TEXT,
+    created_at BIGINT
+);
+
+CREATE INDEX IF NOT EXISTS ix_timeline_fix ON timeline_events(fixture_id)

@@ -5,6 +5,7 @@ from flask import Blueprint, jsonify
 
 from .api import YT, bad, body, lineup, settle_live
 from .db import execute, now, query
+from .tl import timeline_for
 from .util import current_user, login_required, roles_required
 
 bp = Blueprint("calls", __name__)
@@ -105,7 +106,7 @@ def remote(fid):
     v = query("SELECT * FROM match_videos WHERE fixture_id=%s", (fid,), one=True)
     st = {"finished": "ft", "live": "live", "scheduled": "ns"}[f["status"]]
     return jsonify(fixture={"id": f["id"], "st": st, "hs": f["home_score"], "as": f["away_score"], "home": f["home"], "away": f["away"]},
-                   server_ts=now(), t=clock(f), clubs=clubs, players=players, events=events, calls=calls, removed=removed, review=review,
+                   server_ts=now(), t=clock(f), clubs=clubs, players=players, events=events, calls=calls, removed=removed, tl=timeline_for(fid), review=review,
                    video={"yt": v["youtube_id"], "k1": v["k1"] or 0, "k2": v["k2"], "lead": v["lead"] if v["lead"] is not None else 10} if v else None,
                    rules=rules(f), me={"id": u["id"], "is_admin": u["role"] == "admin"})
 

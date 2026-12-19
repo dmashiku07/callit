@@ -62,18 +62,63 @@ const isPortrait = () => innerWidth / innerHeight < .8;
 function setCam(k) { camera.position.set(...CAMS[isPortrait() ? 'port' : 'land'][k]); orbit.target.set(0, 0, isPortrait() && k === 'tv' ? 0 : -4); }
 function fitView() { const ts = isPortrait() ? 6.4 : 4.2; tokens.forEach(t => t.sprite.scale.set(ts, ts, 1)); camera.aspect = innerWidth / innerHeight; camera.fov = isPortrait() ? 62 : 45; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
 let wasPortrait = isPortrait(); fitView(); setCam('tv');
-addEventListener('resize', () => { fitView(); if (wasPortrait !== isPortrait()) { wasPortrait = isPortrait(); setCam('tv'); } drawClock(); });
+addEventListener('resize', () => { fitView(); if (wasPortrait !== isPortrait()) { wasPortrait = isPortrait(); setCam('tv'); } drawBar(); });
 $('#cams').onclick = e => { const b = e.target.closest('[data-cam]'); if (b) setCam(b.dataset.cam); };
 
 /* ---------------- live minute ---------------- */
 const minuteNow = () => { if (!S) return 0; if (S.fixture.st === 'ft') return 90; if (S.fixture.st !== 'live' || !S.kickoff_ts) return 0; return Math.max(0, Math.min(90, (Date.now() / 1000 - clockOffset - S.kickoff_ts) / 60)); };
 
 /* ---------------- 3D match clock + hourglass ---------------- */
-function drawClock() { if (!S) return; const m = minuteNow(), pct = m / 90 * 100;
-  const evs = S.events.map(e => `<i class="cpeg ${e.type}" style="left:${Math.min(100, e.minute / 90 * 100)}%;--c:${e.type === 'goal' ? S.clubs[e.club]?.color || '#f2711c' : e.type === 'red' ? '#e11d48' : '#facc15'}" title="${e.minute}' ${e.type} · ${esc(e.name)}"><b>${e.type === 'goal' ? '⚽' : ''}</b></i>`).join('');
-  const crowd = (S.notes || []).map(n => `<i class="cdot" style="left:${Math.min(100, (n.minute || 0) / 90 * 100)}%" title="${n.minute}' ${esc(n.by)}: ${esc(n.note)}"></i>`).join('');
-  const dec = S.decisions.map(d => `<i class="cdec" style="left:${Math.min(100, d.minute / 90 * 100)}%" title="${d.minute}' referee: ${DEC[d.decision]}"></i>`).join('');
-  $('#clockbar').innerHTML = `<div class="cb3d"><div class="cb-track"><div class="cb-fill" style="width:${pct}%"></div><div class="cb-head" style="left:${pct}%"></div>${[15, 30, 45, 60, 75].map(t => `<span class="cb-tick${t === 45 ? ' ht' : ''}" style="left:${t / 90 * 100}%"><em>${t === 45 ? 'HT' : t + "'"}</em></span>`).join('')}${crowd}${dec}${evs}</div></div>`;
+/* ---- the timeline bar: 3D icons, zoom segments, and close events grouped into one marker you can open ---- */
+let zoom = [0, 90], zk = 'full';
+const OFF3 = () => (S.tl && S.tl.length ? S.tl : S.events.map(e => ({minute: e.minute, extra: 0, kind: e.type, detail: '', club: e.club, player: e.name || '', assist: '', off: ''})))
+  .map((e, i) => ({i, m: e.minute, x: e.extra || 0, t: e.minute + (e.extra || 0), kind: e.kind, d: e.detail || '', name: e.player || '', assist: e.assist || '', off: e.off || '', club: e.club}));
+const TMX = () => Math.max(90, Math.ceil(Math.max(0, ...OFF3().map(e => e.t))));
+const bpct = t => (t - zoom[0]) / (zoom[1] - zoom[0]) * 100;
+const evT = e => e.x ? `${e.m}+${e.x}'` : `${e.m}'`;
+const mmss = t => Number.isInteger(t) ? t + "'" : Math.floor(t) + ':' + String(Math.round(t % 1 * 60)).padStart(2, '0');
+function drawBar() {
+  if (!S) return; const pre = TL3D.presets(minuteNow(), TMX()).find(q => q[0] === zk); if (pre) zoom = pre[2];
+  const [a, b] = zoom, w = Math.max(120, $('#clockbar').getBoundingClientRect().width - 20), span = b - a;
+  const marks = TL3D.cluster(OFF3().filter(e => e.t >= a - .01 && e.t <= b + .01).map(e => ({t: e.t, e})), w, a, b, 30).map(g => { const t = g.reduce((n, x) => n + x.t, 0) / g.length;
+    return g.length > 1 ? `<i class="cpeg3d" data-cl="${g.map(x => x.e.i).join(',')}" style="left:${bpct(t)}%"><s title="${g.length} events close together">${TL3D.icon('cluster', '', g.length)}</s></i>`
+      : `<i class="cpeg3d" data-e="${g[0].e.i}" style="left:${bpct(t)}%"><s title="${esc(TL3D.LABEL(g[0].e.kind, g[0].e.d))} ${evT(g[0].e)}">${TL3D.icon(g[0].e.kind, g[0].e.d)}</s></i>`; }).join('');
+  const crowd = (S.notes || []).filter(n => (n.minute || 0) >= a && (n.minute || 0) <= b).map(n => `<i class="cdot" style="left:${bpct(n.minute || 0)}%" title="${n.minute}' ${esc(n.by)}: ${esc(n.note)}"></i>`).join('');
+  const dec = S.decisions.filter(d => d.minute >= a && d.minute <= b).map(d => `<i class="cdec" style="left:${bpct(d.minute)}%" title="${d.minute}' referee: ${DEC[d.decision]}"></i>`).join('');
+  const step = span > 45 ? 15 : span > 20 ? 5 : span > 8 ? 1 : span > 3 ? .5 : .25, ticks = [];
+  for (let n = Math.ceil(a / step - 1e-6); n * step <= b + 1e-6; n++) { const t = n * step; ticks.push(`<span class="cb-tick${t === 45 ? ' ht' : ''}" style="left:${bpct(t)}%"><em>${t === 45 && span > 45 ? 'HT' : mmss(t)}</em></span>`); }
+  $('#clockbar').innerHTML = `<div class="cb3d"><div class="cb-track"><div class="cb-fill"></div><div class="cb-head"></div>${ticks.join('')}${crowd}${dec}${marks}</div></div>`;
+  $('#cbctl').innerHTML = `<button class="cbc" data-zby="1.6" aria-label="Zoom out">−</button><button class="cbc" data-zby=".6" aria-label="Zoom in">+</button>`
+    + TL3D.presets(minuteNow(), TMX()).filter(q => q[0] !== 'last').map(([k, l]) => `<button class="cbc ${zk === k ? 'on' : ''}" data-zk="${k}">${l.replace(' match', '').replace('1st half', '1H').replace('2nd half', '2H')}</button>`).join('');
+  $('#cblegend').innerHTML = [['goal', 'Goal'], ['yellow', 'Yellow'], ['red', 'Red'], ['sub', 'Sub'], ['var', 'VAR']].map(([k, l]) => `<span>${TL3D.icon(k)}${l}</span>`).join('') + '<span><i style="background:#13233a"></i>Referee call</span><span><i style="background:#7c3aed"></i>Crowd note</span>';
+  drawClock();
+}
+const popRow = e => `<button class="pp-row" data-pop="${e.i}"><span class="pp-i">${TL3D.icon(e.kind, e.d)}</span><span><b>${esc(TL3D.LABEL(e.kind, e.d))}</b><small>${esc(e.kind === 'sub' ? 'On ' + e.name : e.name)}</small></span><em>${evT(e)}</em></button>`;
+function showPop(ids) {
+  const all = OFF3(), list = ids.map(i => all[i]).filter(Boolean), pop = $('#cbpop'); if (!list.length) return;
+  if (list.length > 1) pop.innerHTML = `<div class="pp-h"><span class="pp-i">${TL3D.icon('cluster', '', list.length)}</span><div><b>${list.length} events close together</b><small>${evT(list[0])} to ${evT(list[list.length - 1])}</small></div><button class="x" data-popx>✕</button></div>${list.map(popRow).join('')}<button class="btn primary" style="width:100%;margin-top:8px" data-popzoom="${list[0].t},${list[list.length - 1].t}">Zoom in on these</button>`;
+  else { const e = list[0]; pop.innerHTML = `<div class="pp-h"><span class="pp-i">${TL3D.icon(e.kind, e.d)}</span><div><b>${esc(TL3D.LABEL(e.kind, e.d))}</b><small>${evT(e)} · ${esc(S.clubs[e.club]?.name || '')}</small></div><button class="x" data-popx>✕</button></div>
+    ${e.kind === 'sub' ? `<p><b>On</b> ${esc(e.name)} · <b>Off</b> ${esc(e.off)}</p>` : `<p><b>${esc(e.name)}</b>${e.assist ? ` <small>Assist ${esc(e.assist)}</small>` : ''}</p>`}${e.d && e.kind !== 'sub' && !/^(Normal goal|Yellow card|Red card)$/.test(e.d) ? `<p><small>${esc(e.d)}</small></p>` : ''}`; }
+  pop.classList.remove('hidden');
+}
+const barEl = $('#clockbar'), ctlEl = $('#cbctl'); let bdrag = null; const bpin = new Map();
+ctlEl.addEventListener('click', e => { const z = e.target.closest('[data-zby]'), k = e.target.closest('[data-zk]');
+  if (z) { const c = Math.min(Math.max(minuteNow(), zoom[0]), zoom[1]); zoom = TL3D.zoomBy(zoom, +z.dataset.zby, c, TMX()); zk = 'custom'; drawBar(); } else if (k) { zk = k.dataset.zk; drawBar(); } });
+barEl.addEventListener('click', e => { if (Date.now() - (barEl._nc || 0) < 300) return; const p = e.target.closest('.cpeg3d'); if (p) showPop(p.dataset.cl ? p.dataset.cl.split(',').map(Number) : [+p.dataset.e]); });
+$('#cbpop').addEventListener('click', e => { const r = e.target.closest('[data-pop]'), z = e.target.closest('[data-popzoom]');
+  if (e.target.closest('[data-popx]')) $('#cbpop').classList.add('hidden'); else if (r) showPop([+r.dataset.pop]);
+  else if (z) { const [t0, t1] = z.dataset.popzoom.split(',').map(Number), mid = (t0 + t1) / 2, half = Math.max(.3, (t1 - t0) / 2 * 1.5 + .15); zoom = TL3D.clamp([mid - half, mid + half], TMX()); zk = 'custom'; $('#cbpop').classList.add('hidden'); drawBar(); } });
+barEl.addEventListener('pointerdown', e => { if (e.target.closest('.cpeg3d')) return; bpin.set(e.pointerId, e.clientX); bdrag = {x: e.clientX, z: zoom.slice(), w: Math.max(120, barEl.getBoundingClientRect().width - 20), moved: false, d0: 0}; });
+addEventListener('pointermove', e => { if (!bdrag || !bpin.has(e.pointerId)) return; bpin.set(e.pointerId, e.clientX);
+  if (bpin.size === 2) { const [x1, x2] = [...bpin.values()], d = Math.abs(x1 - x2); if (!bdrag.d0) bdrag.d0 = d; if (bdrag.d0 > 20 && d > 20) { const sp = bdrag.z[1] - bdrag.z[0], c = (bdrag.z[0] + bdrag.z[1]) / 2, ns = sp * bdrag.d0 / d; zoom = TL3D.clamp([c - ns / 2, c + ns / 2], TMX()); zk = 'custom'; bdrag.moved = true; drawBar(); } return; }
+  const dx = e.clientX - bdrag.x; if (Math.abs(dx) > 6) bdrag.moved = true;
+  if (bdrag.moved) { const sp = bdrag.z[1] - bdrag.z[0], dm = -dx / bdrag.w * sp; zoom = TL3D.clamp([bdrag.z[0] + dm, bdrag.z[1] + dm], TMX()); zk = 'custom'; drawBar(); } });
+const bEnd = e => { bpin.delete(e.pointerId); if (bdrag && !bpin.size) { if (bdrag.moved) barEl._nc = Date.now(); bdrag = null; } };
+addEventListener('pointerup', bEnd); addEventListener('pointercancel', bEnd);
+barEl.addEventListener('wheel', e => { e.preventDefault(); const r = barEl.getBoundingClientRect(), c = zoom[0] + Math.min(1, Math.max(0, (e.clientX - r.left - 10) / (r.width - 20))) * (zoom[1] - zoom[0]);
+  zoom = TL3D.zoomBy(zoom, e.deltaY > 0 ? 1.25 : .8, c, TMX()); zk = 'custom'; drawBar(); }, {passive: false});
+function drawClock() { if (!S) return; const m = minuteNow();
+  const f = $('.cb-fill'), hd = $('.cb-head'); if (f) { const pp = Math.max(0, Math.min(100, bpct(m))); f.style.width = pp + '%'; hd.style.left = pp + '%'; hd.style.display = m < zoom[0] || m > zoom[1] ? 'none' : ''; }
   const left = Math.max(0, 90 - m), mm = Math.floor(left), ss = Math.floor((left - mm) * 60);
   $('#hg-left').textContent = S.fixture.st === 'ns' ? 'Not started' : S.fixture.st === 'ft' ? 'Full time' : `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
   $('#hg-played').textContent = S.fixture.st === 'live' ? `${Math.floor(m)}' played` : S.fixture.st === 'ft' ? '90\'' : '0\'';
@@ -94,7 +139,7 @@ async function load() {
   if (screen) { screen.material.map = canvasTex([f.st === 'live' ? `LIVE · ${Math.floor(minuteNow())}'` : f.st === 'ft' ? 'FULL TIME' : 'KICK-OFF SOON', `${H.sh} ${f.hs} – ${f.as} ${A.sh}`, S.venue.name]); screen.material.needsUpdate = true; }
   if (first || oldEv !== JSON.stringify([S.events, S.crowd])) buildTokens();
   $('#count').textContent = `${S.counts.contributors} contributors · ${S.counts.contributions} calls`;
-  drawClock(); renderPanel(); if (S.me.is_admin) renderAdmin(); }
+  drawBar(); renderPanel(); if (S.me.is_admin) renderAdmin(); }
 load(); setInterval(load, 5000);
 
 /* ---------------- right panel ---------------- */
